@@ -43,9 +43,23 @@ export function generateRoomCode(
   throw new Error('Impossible de générer un code de salon unique.');
 }
 
-/** Le code tel qu'un joueur le tape (casse, espaces), ou `null` s'il n'en a pas la forme. */
+/**
+ * Le code tel qu'un joueur le tape, ou `null` s'il n'en a pas la forme.
+ *
+ * Lu à voix haute ou recopié d'une tablette, il arrive sans tiret, sans « FAM », ou
+ * avec des espaces. Tout cela désigne le même salon, et chaque refus comptait comme
+ * un essai manqué. Un « FAM » initial n'est un préfixe que s'il reste un code entier
+ * derrière : ces trois lettres font partie de l'alphabet.
+ */
 export function normalizeRoomCode(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length > 32) return null;
-  const code = raw.toUpperCase().trim();
+  const typed = raw.toUpperCase().trim();
+  // Avec un séparateur, « FAM » est toujours le préfixe ; collé, seulement s'il
+  // reste un code entier derrière.
+  const body = typed
+    .replace(/^FAM\s*[-–—]/, '')
+    .replace(/[\s\-–—]/g, '');
+  const isPrefixed = body.length !== typed.replace(/[\s\-–—]/g, '').length;
+  const code = `${ROOM_CODE_PREFIX}${isPrefixed ? body : body.replace(/^FAM(?=.{4,6}$)/, '')}`;
   return ROOM_CODE_PATTERN.test(code) ? code : null;
 }

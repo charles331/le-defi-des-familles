@@ -18,6 +18,7 @@ import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
+import { OfflineBanner } from './components/OfflineBanner';
 import { useWakeLock } from './utils/wakeLock';
 import { questionRevealDelayMs, usePrefersReducedMotion } from './utils/motion';
 
@@ -57,6 +58,7 @@ export default function App() {
   // le temps que la table voie qui commence et pourquoi.
   const [showDrawResult, setShowDrawResult] = useState<boolean>(false);
   const wasDrawingRef = useRef<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(false);
 
   // La tablette du milieu de table organise sans jouer ; le serveur le dit.
   const isTableScreen = gameState?.isTableScreen === true;
@@ -127,6 +129,28 @@ export default function App() {
     localStorage.removeItem('tp_fam_session');
     window.history.replaceState(null, '', window.location.pathname);
   };
+
+  // Une seconde de grâce : une coupure plus courte se rétablit sans que personne
+  // ait besoin de l'apprendre.
+  useEffect(() => {
+    if (!socket) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleDisconnect = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setIsOffline(true), 1000);
+    };
+    const handleConnect = () => {
+      clearTimeout(timer);
+      setIsOffline(false);
+    };
+    socket.on('disconnect', handleDisconnect);
+    socket.on('connect', handleConnect);
+    return () => {
+      clearTimeout(timer);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('connect', handleConnect);
+    };
+  }, [socket]);
 
   // Initialize Socket.IO connection
   useEffect(() => {
@@ -436,6 +460,7 @@ export default function App() {
     <>
       <SeatRequestBanner requests={seatRequests} onAnswer={handleAnswerSeatRequest} />
       <SeatRequestWaiting pending={pendingSeatRequest} onCancel={handleCancelSeatRequest} />
+      <OfflineBanner visible={isOffline} />
     </>
   );
 
@@ -472,7 +497,7 @@ export default function App() {
   const showsDrawVerdict = showDrawResult && !(isTableScreen && gameState.phase !== 'rolling');
   if (gameState.phase === 'first_player_roll' || showsDrawVerdict) {
     return (
-      <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col">
+      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} bg-slate-950 text-slate-100 flex flex-col`}>
         {seatRequestLayer}
         <InGameHeader
           gameState={gameState}
@@ -494,6 +519,7 @@ export default function App() {
             onRollFirstPlayer={handleRollFirstPlayer}
             onEndDraw={handleEndFirstPlayerDraw}
             onContinue={() => setShowDrawResult(false)}
+            isTableScreen={isTableScreen}
           />
         </React.Suspense>
       </div>
@@ -608,6 +634,7 @@ export default function App() {
             isLocalMode={gameState.settings.isLocalMode}
             isCardOnTable={gameState.settings.isTabletMode === true}
             isPaused={gameState.isPaused === true}
+            onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
@@ -640,6 +667,7 @@ export default function App() {
             isLocalMode={gameState.settings.isLocalMode}
             isCardOnTable={gameState.settings.isTabletMode === true}
             isPaused={gameState.isPaused === true}
+            onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}

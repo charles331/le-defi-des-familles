@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
 import { GameState } from '../types';
 import { AVATARS } from '../data/avatars';
@@ -7,6 +7,8 @@ import { resolveBoardCategories } from '../data/boards';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { cardReaderId, isCardReadAloud } from '../server/turnRoles';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
+import { typeset, typesetExplanation } from '../utils/displayText';
+import { useFitZoom } from '../utils/useFitZoom';
 import { GameCanvasBoard } from './GameCanvasBoard';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
@@ -38,38 +40,6 @@ function useRemainingSeconds(gameState: GameState): number | null {
   // En pause, le décompte se fige : le serveur décalera le départ à la reprise.
   const reference = gameState.isPaused && gameState.pausedAt ? gameState.pausedAt : now;
   return Math.max(0, Math.min(duration, Math.ceil(duration - (reference - startedAt) / 1000)));
-}
-
-/**
- * Réduit le contenu jusqu'à ce qu'il tienne dans sa colonne.
- *
- * Personne ne fait défiler une tablette posée au milieu de la table : une longue
- * carte à six joueurs y perdait son quatrième choix, puis « Le saviez-vous ? ».
- * On essaie donc les tailles de la plus grande à la plus petite.
- */
-const FIT_ZOOMS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
-function useFitZoom(contentKey: string) {
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const contentRef = useRef<HTMLDivElement | null>(null);
-
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    const content = contentRef.current;
-    if (!box || !content) return;
-    const fit = () => {
-      for (const zoom of FIT_ZOOMS) {
-        content.style.setProperty('zoom', String(zoom));
-        if (box.scrollHeight <= box.clientHeight) break;
-      }
-    };
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(fit);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [contentKey]);
-
-  return { boxRef, contentRef };
 }
 
 /**
@@ -106,7 +76,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
     : null;
   const { boxRef, contentRef } = useFitZoom([
     gameState.phase, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
-    gameState.players.length, gameState.activeQuestionBonus?.type,
+    gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
+    ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}`),
   ].join('|'));
 
   // À côté d'une carte, une grande table cède la place : le prénom d'abord, la
@@ -117,7 +88,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
 
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 p-3 landscape:flex-row landscape:items-stretch landscape:justify-center">
-      <div className="w-[min(calc(100vw-1.5rem),50dvh)] shrink-0 self-center landscape:w-[min(calc(100dvh-6rem),60vw)]">
+      <div className="w-[min(calc(100vw-1.5rem),50dvh)] shrink-0 self-center landscape:w-[min(calc(100dvh-6rem),56vw)]">
         <GameCanvasBoard
           gameState={gameState}
           currentUserId=""
@@ -128,7 +99,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
         />
       </div>
 
-      <div ref={boxRef} className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto landscape:max-w-xl">
+      <div ref={boxRef} className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto landscape:max-w-2xl">
       <div ref={contentRef} className="flex flex-col gap-3">
         {showWheel ? (
           <section className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-pink-500/40 bg-slate-900 p-5 text-center">
@@ -165,7 +136,9 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                     : gameState.phase === 'rolling'
                       ? 'lance le dé sur son téléphone'
                       : gameState.phase === 'moving'
-                        ? 'choisit sa case sur son téléphone'
+                        ? gameState.bigLeapThisTurn
+                          ? '🦘 Grand saut ! choisit sa case sur son téléphone'
+                          : 'choisit sa case sur son téléphone'
                         : 'avance…'}
                 </p>
               </div>
@@ -173,18 +146,18 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
             {recap && (
               <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
                 <p className="text-sm font-semibold text-slate-400">
-                  {recap.isCorrect ? '✅' : '❌'} {recap.playerName} · {recap.question}
+                  {recap.isCorrect ? '✅' : '❌'} {recap.playerName} · {typeset(recap.question)}
                 </p>
                 <p className="mt-1 text-xl font-black text-emerald-300">{recap.answer}</p>
                 {recap.explanation && (
-                  <p className="mt-2 text-base font-medium leading-relaxed text-slate-300">{recap.explanation}</p>
+                  <p className="mt-2 text-base font-medium leading-relaxed text-slate-300">{typesetExplanation(recap.explanation)}</p>
                 )}
               </div>
             )}
           </section>
         )}
 
-        <ul className={`grid gap-2 ${isCompact ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <ul className={`grid gap-2 ${isCompact ? 'grid-cols-3' : showCard ? 'grid-cols-2' : 'grid-cols-2 landscape:grid-cols-1'}`}>
           {gameState.players.map((player, index) => {
             const bonuses = (gameState.settings.enableBonuses ? BONUS_ROSTER : [])
               .map(type => ({
@@ -210,17 +183,17 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                     {!isCompact && (AVATARS.find(a => a.id === player.avatarId)?.emoji || '🦁')}
                   </span>
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
+                    <p className={`flex items-center gap-1.5 font-bold text-slate-100 ${isCompact ? 'text-sm' : 'text-base'}`}>
                       <span className="truncate">{player.name}</span>
                       {!player.isConnected && <WifiOff className="h-3.5 w-3.5 shrink-0 text-red-400" />}
                     </p>
-                    <p className="text-xs font-semibold text-slate-400">
+                    <p className="text-sm font-semibold text-slate-400">
                       {player.wedges.length}/{gameState.settings.wedgesToWin || 6}
                       {bonuses.map(({ type, count }) => ` · ${BONUS_LOOK[type].emoji} ${count}`)}
                     </p>
                   </div>
                 </div>
-                <PlayerWedgeBadge wedges={player.wedges} size={showCard ? 34 : 44} categories={boardCategories} />
+                <PlayerWedgeBadge wedges={player.wedges} size={isCompact ? 26 : showCard ? 34 : 44} categories={boardCategories} />
               </li>
             );
           })}
@@ -248,16 +221,16 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
   return (
     <section className="overflow-hidden rounded-3xl border border-slate-700 bg-slate-900">
       <div
-        className="flex items-center justify-between gap-3 px-5 py-3 text-white"
+        className="flex items-center justify-between gap-3 px-5 py-3 text-slate-950"
         style={{ backgroundColor: category.color }}
       >
         <div className="min-w-0">
-          <p className="truncate text-xs font-black uppercase tracking-widest text-white/90">{category.name}</p>
+          <p className="truncate text-xs font-black uppercase tracking-widest">{category.name}</p>
           <h2 className="truncate text-xl font-black">Question pour {activePlayer?.name}</h2>
         </div>
         {remaining !== null && (
-          <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xl font-black ${
-            remaining <= 5 ? 'bg-red-600' : 'bg-black/30'
+          <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xl font-black text-white ${
+            remaining <= 5 ? 'bg-red-700' : 'bg-slate-950/85'
           }`}>
             <Timer className="h-5 w-5" /> {remaining}s
           </span>
@@ -272,7 +245,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
               : `📵 ${reader.name} a perdu la connexion : un autre joueur lira la carte s’il ne revient pas`}
           </p>
         )}
-        <p className="text-2xl font-black leading-snug text-white">{question.question}</p>
+        <p className="text-2xl font-black leading-snug text-white">{typeset(question.question)}</p>
 
         {format !== 'open' ? (
           <ul className="grid gap-2.5 portrait:grid-cols-2">
@@ -285,7 +258,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
                   key={index}
                   className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-lg font-bold ${
                     isSolution
-                      ? 'border-emerald-400 bg-emerald-600 text-white'
+                      ? 'border-emerald-400 bg-emerald-700 text-white'
                       : isMistake
                         ? 'border-red-400 bg-red-600 text-white'
                         : result
@@ -298,7 +271,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
                       {LETTERS[index]}
                     </span>
                   )}
-                  <span className="min-w-0 flex-1">{option}</span>
+                  <span className="min-w-0 flex-1">{typeset(option)}</span>
                   {isSolution && <CheckCircle2 className="h-6 w-6 shrink-0" />}
                   {isMistake && <XCircle className="h-6 w-6 shrink-0" />}
                 </li>
@@ -306,7 +279,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
             })}
           </ul>
         ) : result ? (
-          <p className="rounded-2xl bg-emerald-600 px-4 py-3 text-xl font-black text-white">{question.answer}</p>
+          <p className="rounded-2xl bg-emerald-700 px-4 py-3 text-xl font-black text-white">{question.answer}</p>
         ) : (
           <p className="rounded-2xl border-2 border-dashed border-slate-700 px-4 py-3 text-base font-bold text-slate-300">
             Question ouverte : {activePlayer?.name} répond de vive voix.
@@ -324,9 +297,12 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
                 <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-400">
                   <HelpCircle className="h-4 w-4" /> Le saviez-vous ?
                 </p>
-                <p className="mt-1 text-base font-medium leading-relaxed text-slate-200">{question.explanation}</p>
+                <p className="mt-1 text-base font-medium leading-relaxed text-slate-200">{typesetExplanation(question.explanation)}</p>
               </div>
             )}
+            <p className="text-sm font-bold text-amber-300">
+              {activePlayer?.name}{reader && reader.id !== activePlayer?.id ? ` ou ${reader.name}` : ''} passe à la suite sur son téléphone
+            </p>
           </>
         )}
       </div>

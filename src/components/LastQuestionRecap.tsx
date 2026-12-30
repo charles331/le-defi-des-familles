@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
 import { GameState } from '../types';
+import { typeset, typesetExplanation } from '../utils/displayText';
 import { CATEGORIES } from '../data/categories';
 
 interface LastQuestionRecapProps {
@@ -68,7 +69,7 @@ export const LastQuestionRecap: React.FC<LastQuestionRecapProps> = ({ recap }) =
       </div>
 
       <p className="mt-1.5 text-xs font-semibold leading-snug text-slate-300">
-        {recap.question}
+        {typeset(recap.question)}
       </p>
       <p className="mt-1 text-sm font-black leading-snug text-emerald-300">
         {recap.answer}
@@ -80,7 +81,7 @@ export const LastQuestionRecap: React.FC<LastQuestionRecapProps> = ({ recap }) =
             <HelpCircle className="h-3 w-3" /> Le saviez-vous ?
           </div>
           <p className="text-[11px] font-medium leading-relaxed text-slate-300">
-            {recap.explanation}
+            {typesetExplanation(recap.explanation)}
           </p>
         </div>
       )}

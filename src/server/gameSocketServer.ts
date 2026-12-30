@@ -650,7 +650,7 @@ export function attachGameSocketServer(
 
       const hostPlayer: Player = isTablet ? createTableSeat(socket.id) : {
         id: socket.id,
-        name: profile.name ?? 'Hôte Famille',
+        name: profile.name ?? 'Organisateur',
         avatarId: profile.avatarId,
         color: profile.color,
         difficulty: profile.difficulty,
@@ -788,7 +788,7 @@ export function attachGameSocketServer(
 
       if (!room) {
         if (recordUnknownRoomCode()) return;
-        return socket.emit('error-msg', 'Salon introuvable. Vérifiez le code de la salle privée.');
+        return socket.emit('error-msg', 'Salon introuvable. Vérifiez le code du salon.');
       }
       // Rejoindre deux fois créait un second joueur au même identifiant de
       // socket — douze, en insistant — que plus rien ne départageait.

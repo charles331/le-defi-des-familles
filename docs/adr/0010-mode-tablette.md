@@ -37,3 +37,14 @@ Jusqu'ici, l'organisateur était toujours un joueur.
   l'en-tête Permissions-Policy passe à `self`.
 - La question et les choix sont visibles de tous pendant la réflexion : c'est voulu.
 - Deux joueurs de même couleur reçoivent des pions distincts à leur arrivée.
+
+## Complément du 30 décembre 2026 — revue de design
+
+- **Rejoindre se scanne.** Le QR code est dessiné par `src/utils/qrCode.ts`, sans
+  dépendance : versions 1 à 5, 106 octets, ce qui suffit au lien d'invitation.
+- **Le contenu remplit sa colonne** (`useFitZoom`) : il grossit entre deux cartes et
+  rétrécit pour une longue question. Personne ne fait défiler cet écran.
+- **Le niveau des questions se choisit en vue**, sous le prénom. Replié avec l'avatar,
+  il laissait un enfant entrer au niveau adulte sans le savoir.
+- **Une coupure de réseau se dit** sur tous les écrans, après une seconde.
+- Au-delà de trois pions sur une case, ils se rangent sur deux rangs plus petits.

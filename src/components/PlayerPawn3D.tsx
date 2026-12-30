@@ -37,6 +37,10 @@ interface PlayerPawn3DProps {
   fanOffset: number;
   stackIndex: number;
   reducedMotion: boolean;
+  /** Rang du pion sur une case très occupée (0 derrière, 1 devant), sinon `null`. */
+  crowdedRow?: 0 | 1 | null;
+  /** Pendant le choix de la case, les pions des autres laissent voir le plateau. */
+  isFaded?: boolean;
   /** Les six catégories du plateau, dans l'ordre des parts du porte-camemberts. */
   wedgeOrder?: CategoryId[];
 }
@@ -61,6 +65,8 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   fanOffset,
   stackIndex,
   reducedMotion,
+  crowdedRow = null,
+  isFaded = false,
   wedgeOrder = PAWN_WEDGE_ORDER
 }) => {
   const [travelPath, setTravelPath] = useState<BoardTile[] | null>(null);
@@ -79,7 +85,8 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   // ---------------------------------------------------------------- geometry
   // A pawn is sized relative to the board so it stays proportionate at every
   // breakpoint, with a floor that keeps the avatar readable on small phones.
-  const basePawn = Math.max(30, Math.min(68, boardPx * 0.1));
+  const roomyPawn = Math.max(30, Math.min(68, boardPx * 0.1));
+  const basePawn = crowdedRow === null ? roomyPawn : roomyPawn * 0.72;
   const size = isActive ? basePawn * 1.08 : basePawn;
 
   const discD = size * 0.9;
@@ -95,7 +102,9 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   // Pawns sharing a tile fan out sideways, with a slight depth stagger so the
   // avatars never sit exactly on top of each other.
   const fanPx = fanOffset * size * 0.82;
-  const stackLiftPx = stackIndex % 2 === 1 ? size * 0.1 : 0;
+  const stackLiftPx = crowdedRow !== null
+    ? (crowdedRow === 0 ? size * 0.42 : -size * 0.42)
+    : stackIndex % 2 === 1 ? size * 0.1 : 0;
 
   const currentTile =
     tiles.find(tile => tile.id === player.currentTileId) || tiles[0] || { x: 500, y: 500 };
@@ -232,7 +241,7 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   return (
     <motion.div
       className="absolute left-0 top-0"
-      style={{ width: size, height: boxH, zIndex }}
+      style={{ width: size, height: boxH, zIndex: zIndex + (crowdedRow ?? 0) * 6, opacity: isFaded ? 0.4 : 1 }}
       initial={false}
       animate={{ x: pathTiles ? framesX : framesX[0], y: pathTiles ? framesY : framesY[0] }}
       transition={

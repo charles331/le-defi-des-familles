@@ -4,6 +4,7 @@ import { CATEGORIES } from '../data/categories';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { LiveSpotlight } from './LiveSpotlight';
 import { resolveReaderId } from '../server/turnRoles';
+import { typeset, typesetExplanation } from '../utils/displayText';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
 import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
@@ -35,6 +36,8 @@ interface QuestionModalProps {
   isCardOnTable?: boolean;
   /** Partie en pause : le serveur décalera le décompte à la reprise, l'écran l'arrête. */
   isPaused?: boolean;
+  /** Présent pour l'organisateur seul : la carte recouvre l'en-tête, et son bouton. */
+  onResume?: () => void;
   allPlayers?: Player[];
   currentUserId?: string;
   onSubmitAnswer: (optionIndex: number) => void;
@@ -65,6 +68,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   isLocalMode = false,
   isCardOnTable = false,
   isPaused = false,
+  onResume,
   allPlayers = [],
   readerId: pinnedReaderId,
   currentUserId,
@@ -393,17 +397,37 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           the action bar stay put while only the question area scrolls, so the
           options and the validate button are always reachable — the card used to
           overflow a 667 px iPhone with no way to scroll to its bottom. */}
-      <div className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-4 sm:border-slate-200 sm:shadow-2xl dark:sm:border-slate-800">
+      <div role="dialog" aria-modal="true" aria-label={`Question pour ${activePlayer.name}`} className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-4 sm:border-slate-200 sm:shadow-2xl dark:sm:border-slate-800">
 
-        {/* Category Header */}
+        {/* La carte recouvre le bandeau de pause : sans rappel ici, on validait une
+            réponse que le serveur ignorait, sans savoir pourquoi. */}
+        {isPaused && (
+          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-slate-950/90 p-6 text-center text-white">
+            <p className="text-2xl font-black">⏸️ Partie en pause</p>
+            {onResume ? (
+              <button
+                type="button"
+                onClick={() => { soundManager.playClick(); onResume(); }}
+                className="tap-target rounded-2xl bg-emerald-700 px-6 py-3 text-base font-black text-white hover:bg-emerald-600"
+              >
+                Reprendre la partie
+              </button>
+            ) : (
+              <p className="text-sm font-semibold text-slate-300">L’organisateur la reprendra. Le chrono est arrêté.</p>
+            )}
+          </div>
+        )}
+
+        {/* Category Header — encre foncée : le blanc tombait à 1,92:1 sur le jaune
+            d'Histoire et sous 3:1 sur trois autres couleurs. */}
         <div
-          className="flex shrink-0 items-center justify-between gap-2 px-3 py-2 text-white max-sm:pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-3"
+          className="flex shrink-0 items-center justify-between gap-2 px-3 py-2 text-slate-950 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-3"
           style={{ backgroundColor: category.color }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 text-xl">💡</span>
             <div className="min-w-0">
-              <p className="truncate text-[10px] font-black uppercase tracking-widest text-white/80">
+              <p className="truncate text-[11px] font-black uppercase tracking-widest">
                 {category.name}
                 {isReaderMode && ' · Mode lecteur'}
               </p>
@@ -415,7 +439,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
 
           {/* Timer Countdown Badge */}
           {showTimer && (
-            <div className={`flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2.5 py-1 text-sm font-black ${timeLeft <= 5 ? 'text-red-200' : 'text-white'}`}>
+            <div className={`flex shrink-0 items-center gap-1 rounded-full bg-slate-950/85 px-2.5 py-1 text-sm font-black ${timeLeft <= 5 ? 'text-red-300' : 'text-white'}`}>
               <Timer className="h-3.5 w-3.5" />
               <span>{timeLeft}s</span>
             </div>
@@ -488,7 +512,15 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             </div>
           ) : (
             <p className="text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-lg">
-              {question.question}
+              {typeset(question.question)}
+            </p>
+          )}
+
+          {/* La consigne vivait dans l'encadré « Carte masquée », qui n'existe pas
+              devant la tablette : celui qui répond n'avait plus rien à faire. */}
+          {isOpenFormat && !isAnswered && isIActivePlayer && !isCardMasked && !canJudgeOpen && readerId !== null && (
+            <p className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 p-3 text-base font-bold leading-snug text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+              🗣️ Répondez à voix haute. {readerPlayer.name} validera votre réponse.
             </p>
           )}
 
@@ -590,20 +622,20 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               {hasRevealedOnce && (
                 <>
                   <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    {activePlayer.name} avait-il bon ?
+                    La réponse de {activePlayer.name} était-elle bonne ?
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => { soundManager.playClick(); onSubmitAnswer(0); }}
-                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2.5 text-sm font-black text-white hover:bg-emerald-400"
+                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 py-2.5 text-sm font-black text-white hover:bg-emerald-600"
                     >
                       <CheckCircle2 className="h-4 w-4" /> Réussi
                     </button>
                     <button
                       type="button"
                       onClick={() => { soundManager.playClick(); onSubmitAnswer(-1); }}
-                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-red-500 py-2.5 text-sm font-black text-white hover:bg-red-400"
+                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-sm font-black text-white hover:bg-red-500"
                     >
                       <XCircle className="h-4 w-4" /> Raté
                     </button>
@@ -664,9 +696,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
 
               if (isAnswered) {
                 if (isCorrect) {
-                  btnStyle = 'bg-emerald-500 text-white border-emerald-600 font-black shadow-lg';
+                  btnStyle = 'bg-emerald-700 text-white border-emerald-500 font-black shadow-lg';
                 } else if (isChosen) {
-                  btnStyle = 'bg-red-500 text-white border-red-600 font-bold';
+                  btnStyle = 'bg-red-600 text-white border-red-500 font-bold';
                 } else {
                   btnStyle = 'bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-800 opacity-50';
                 }
@@ -704,7 +736,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <span className="min-w-0 flex-1 font-semibold leading-snug">
                     {isEliminated
                       ? `Réponse ${LETTERS[idx]} éliminée`
-                      : isCardMasked && !isAnswered && isMcqFormat ? `Option ${LETTERS[idx]}` : opt}
+                      : isCardMasked && !isAnswered && isMcqFormat ? `Option ${LETTERS[idx]}` : typeset(opt)}
                   </span>
 
                   {isAnswered && isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />}
@@ -719,6 +751,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {/* Explanation & Result Banner */}
           {lastAnswerResult && (
             <div className="space-y-2.5 border-t border-slate-200 pt-3 animate-fadeIn dark:border-slate-800">
+              {/* Le verdict en toutes lettres : après une carte ouverte, rien ne disait
+                  aux autres si la réponse avait été acceptée. */}
+              <p className={`text-lg font-black ${
+                lastAnswerResult.isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'
+              }`}>
+                {lastAnswerResult.isCorrect ? '✅ Bonne réponse !' : '❌ Raté !'}
+              </p>
+
               {/* Earned Wedge Celebration Banner */}
               {lastAnswerResult.earnedWedge && (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 p-2.5 text-xs font-black text-slate-950 shadow-lg">
@@ -738,7 +778,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-400">
                     <HelpCircle className="h-3.5 w-3.5 text-amber-500" /> Le saviez-vous ?
                   </div>
-                  <p className="font-medium leading-relaxed">{question.explanation}</p>
+                  <p className="text-sm font-medium leading-relaxed">{typesetExplanation(question.explanation)}</p>
                 </div>
               )}
             </div>
@@ -802,7 +842,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   className="tap-target w-full rounded-2xl bg-amber-500 py-3 text-sm font-black text-slate-950 shadow-lg transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {selectedIdx === null
-                    ? 'Choisissez une réponse'
+                    ? isMyTurn ? 'Choisissez une réponse' : `Touchez la réponse de ${activePlayer.name}`
                     : isMcqFormat
                       ? `Valider la réponse ${LETTERS[selectedIdx]}`
                       : `Valider : ${question.options[selectedIdx]}`}

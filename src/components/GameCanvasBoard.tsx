@@ -1094,7 +1094,14 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               gameState.players.map((player, index) => {
                 const stack = pawnStacks.get(player.currentTileId) || [player.id];
                 const positionInStack = Math.max(0, stack.indexOf(player.id));
-                const fanOffset = stack.length > 1 ? positionInStack - (stack.length - 1) / 2 : 0;
+                // Au-delà de trois, deux rangs de pions réduits : une rangée de six
+                // recouvrait les cases à choisir au premier tour.
+                const isCrowded = stack.length > 3;
+                const firstRow = isCrowded ? Math.ceil(stack.length / 2) : stack.length;
+                const isSecondRow = positionInStack >= firstRow;
+                const rowLength = isSecondRow ? stack.length - firstRow : firstRow;
+                const column = isSecondRow ? positionInStack - firstRow : positionInStack;
+                const fanOffset = column - (rowLength - 1) / 2;
 
                 return (
                   <PlayerPawn3D
@@ -1108,6 +1115,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     diceValue={gameState.diceValue}
                     fanOffset={fanOffset}
                     stackIndex={positionInStack}
+                    crowdedRow={isCrowded ? (isSecondRow ? 1 : 0) : null}
+                    isFaded={gameState.phase === 'moving' && !isRevealingRoll && index !== gameState.activePlayerIndex}
                     reducedMotion={reducedMotion}
                   />
                 );
@@ -1151,7 +1160,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   centre disent le reste. */}
               {!isRollingLocally && !hasRequestedRoll && showingResultPause === null && (
                 <span
-                  className="pointer-events-none absolute inset-x-0 -bottom-1 truncate text-center text-[10px] font-black leading-none text-amber-300"
+                  className="pointer-events-none absolute bottom-0.5 right-2 whitespace-nowrap text-right text-xs font-black leading-none text-amber-300"
                   style={{ textShadow: '0 1px 3px rgba(2, 6, 23, 0.95)' }}
                 >
                   {isMyTurn ? 'Glissez le dé' : activePlayer?.name}
