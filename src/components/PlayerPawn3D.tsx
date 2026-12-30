@@ -85,7 +85,8 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   // ---------------------------------------------------------------- geometry
   // A pawn is sized relative to the board so it stays proportionate at every
   // breakpoint, with a floor that keeps the avatar readable on small phones.
-  const roomyPawn = Math.max(30, Math.min(68, boardPx * 0.1));
+  // Le plafond n'est atteint que par la tablette : ailleurs le plateau s'arrête à 680.
+  const roomyPawn = Math.max(30, Math.min(84, boardPx * 0.1));
   const basePawn = crowdedRow === null ? roomyPawn : roomyPawn * 0.72;
   const size = isActive ? basePawn * 1.08 : basePawn;
 

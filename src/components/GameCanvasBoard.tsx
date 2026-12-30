@@ -298,6 +298,33 @@ const BoardBackdrop: React.FC<{ config: BoardConfig; categories: CategoryId[] }>
   );
 };
 
+/** Le socle d'une case camembert : un secteur doré, de la case au bord du plateau. */
+function qgPadPath(tile: { x: number; y: number }): string {
+  const angle = Math.atan2(tile.y - 500, tile.x - 500);
+  const half = (8.6 * Math.PI) / 180;
+  const at = (r: number, a: number) => `${500 + r * Math.cos(a)} ${500 + r * Math.sin(a)}`;
+  return `M ${at(384, angle - half)} L ${at(466, angle - half)} A 466 466 0 0 1 ${at(466, angle + half)} L ${at(384, angle + half)} Z`;
+}
+
+/** Vers l'extérieur sur la roue, où la place est libre ; en coin sur la grille. */
+function qgBadgeSpot(tile: { x: number; y: number }, radius: number, isGrid: boolean) {
+  if (isGrid) return { x: tile.x + radius * 0.72, y: tile.y + radius * 0.72 };
+  const angle = Math.atan2(tile.y - 500, tile.x - 500);
+  return { x: 500 + 446 * Math.cos(angle), y: 500 + 446 * Math.sin(angle) };
+}
+
+/**
+ * Le porte-camemberts des joueurs, avec la part de cette case remplie : le même
+ * dessin que dans les scores dit ce que la case rapporte.
+ */
+const CamembertBadge: React.FC<{ x: number; y: number; color: string }> = ({ x, y, color }) => (
+  <g transform={`translate(${x}, ${y})`}>
+    <circle r="22" fill="#050B18" stroke="#FFFFFF" strokeWidth="3" />
+    <path d="M 0 0 L 0 -17 A 17 17 0 0 1 14.7 8.5 Z" fill={color} stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M 0 0 L 14.7 8.5 M 0 0 L -14.7 8.5 M 0 0 L -14.7 -8.5 M 0 0 L 0 17" stroke="#64748B" strokeWidth="2" />
+  </g>
+);
+
 const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   gameState,
   currentUserId,
@@ -580,12 +607,20 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     && isCompact
     && boardConfig.layout !== 'grid'
     && !(gameState.phase === 'rolling' || isRevealingRoll);
-  const camera = computeCamera(focusPoints, cameraEnabled, isChoosing ? 1.7 : 1.45);
+  // Sur la tablette, le plateau rogne son bord de feutrine : au-delà de l'anneau de
+  // couleur, il n'y a rien à lire, et chaque pixel compte vu d'un mètre.
+  const camera = isTableScreen && boardConfig.layout !== 'grid'
+    ? { scale: 1.055, x: '0%', y: '0%' }
+    : computeCamera(focusPoints, cameraEnabled, isChoosing ? 1.7 : 1.45);
+  // Les cases y sont aussi plus larges, jusqu'à se toucher presque : leur écart
+  // est de 95 sur la roue. La grille, plus serrée, garde les siennes.
+  const hasWideTiles = isTableScreen && boardConfig.layout !== 'grid';
+  const tileRadius = (isQg: boolean) => (hasWideTiles ? (isQg ? 50 : 38) : isQg ? (boardConfig.layout === 'grid' ? 44 : 48) : 33);
 
   // ---------------------------------------------------------------- le dé
   // Exactement l'échelle des pions (`basePawn`) : c'est la condition pour qu'on
   // ne voie aucune différence de traitement entre le dé et eux.
-  const diePx = Math.max(30, Math.min(68, boardPx * 0.1));
+  const diePx = Math.max(30, Math.min(isTableScreen ? 90 : 68, boardPx * 0.1));
   const dieBoxPx = diePx * 1.6;
   // Mais un cube de la taille d'un pion écrase le plateau une fois posé au
   // milieu d'eux : « quand il descend sur le plateau, j'aimerais qu'il soit plus
@@ -676,7 +711,9 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   };
 
   return (
-    <section className="relative flex w-full flex-col items-center gap-3 overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 p-2 shadow-2xl sm:p-4">
+    <section className={`relative flex w-full flex-col items-center gap-3 overflow-hidden bg-slate-950 ${
+      isTableScreen ? 'rounded-[28px]' : 'rounded-3xl border border-slate-800 p-2 shadow-2xl sm:p-4'
+    }`}>
       {/* Ambient glow */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.10),_transparent_60%)]" />
 
@@ -885,14 +922,20 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       {/* ---------------------------------------------------------- board stage */}
       <div
         ref={boardBoxRef}
-        className={`relative z-10 aspect-square w-full overflow-hidden rounded-[28px] border border-slate-800/80 bg-slate-950 ${isTableScreen ? '' : 'max-w-[680px]'}`}
+        className={`relative z-10 aspect-square w-full overflow-hidden rounded-[28px] bg-slate-950 ${isTableScreen ? '' : 'max-w-[680px] border border-slate-800/80'}`}
       >
         <motion.div
           className="absolute inset-0 origin-center"
           animate={camera}
           transition={{ duration: reducedMotion ? 0 : 0.7, ease: EASE_OUT_SOFT }}
         >
-          <svg viewBox="0 0 1000 1000" className="absolute inset-0 h-full w-full" role="presentation">
+          <svg
+            viewBox="0 0 1000 1000"
+            className="absolute inset-0 h-full w-full"
+            // Grossi, le bord de feutrine sortait du cadre et se coupait à plat.
+            style={isTableScreen && boardConfig.layout !== 'grid' ? { clipPath: 'circle(47.3%)' } : undefined}
+            role="presentation"
+          >
             <defs>
               <radialGradient id="boardFelt" cx="48%" cy="38%" r="72%">
                 <stop offset="0%" stopColor="#1B2A4A" />
@@ -937,7 +980,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               if (tile.type === 'hub' && boardConfig.layout !== 'grid') return null;
 
               const isCamembert = tile.type === 'camembert' || tile.isCamembert;
-              const radius = isCamembert ? 44 : 33;
+              const radius = tileRadius(Boolean(isCamembert));
               const color = tileColor(tile);
               const ink = readableInk(color);
               const isDestination = isChoosing && gameState.possibleMoves.includes(tile.id);
@@ -946,20 +989,14 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               return (
                 <g key={`tile_${tile.id}`} opacity={isDimmed ? 0.55 : 1} className="transition-opacity duration-300">
                   <g>
-                    {/* Q.G. tiles wear a static golden crown ring. Keeping this
-                        static avoids continuously repainting SVG on mobile. */}
-                    {isCamembert && (
-                      <circle
-                        cx={tile.x}
-                        cy={tile.y}
-                        r={radius + 9}
-                        fill="none"
-                        stroke="#FDE047"
-                        strokeWidth="4"
-                        strokeDasharray="10 7"
-                        style={{ transformOrigin: `${tile.x}px ${tile.y}px` }}
-                      />
+                    {/* Une case camembert se repère de loin : un socle doré plein qui
+                        rejoint le bord du plateau, et non plus un fin pointillé que
+                        rien ne distinguait d'un décor. Tout est fixe, pour ne pas
+                        redessiner le plateau sans cesse sur un téléphone. */}
+                    {isCamembert && boardConfig.layout !== 'grid' && (
+                      <path d={qgPadPath(tile)} fill="#FACC15" stroke="#050B18" strokeWidth="4" strokeLinejoin="round" />
                     )}
+                    {isCamembert && <circle cx={tile.x} cy={tile.y} r={radius + 7} fill="#FACC15" stroke="#050B18" strokeWidth="3" />}
 
                     <circle cx={tile.x} cy={tile.y} r={radius} fill={color} />
                     {/* Bevel: light catches the top of every tile */}
@@ -994,12 +1031,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   </g>
 
                   {isCamembert && (
-                    <g transform={`translate(${tile.x + radius * 0.72}, ${tile.y + radius * 0.72})`}>
-                      <circle r="13" fill="#FDE047" stroke="#050B18" strokeWidth="3" />
-                      <text y="5" textAnchor="middle" fontSize="14">
-                        🍰
-                      </text>
-                    </g>
+                    <CamembertBadge {...qgBadgeSpot(tile, radius, boardConfig.layout === 'grid')} color={color} />
                   )}
                 </g>
               );
@@ -1045,7 +1077,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               possibleDestinationTiles.map((tile, index) => {
                 const color = tileColor(tile);
                 const isPreview = previewTargetId === tile.id;
-                const radius = tile.type === 'camembert' || tile.isCamembert ? 44 : tile.type === 'hub' ? 60 : 33;
+                const radius = tile.type === 'hub' ? 60 : tileRadius(Boolean(tile.type === 'camembert' || tile.isCamembert));
 
                 return (
                   <g
@@ -1160,7 +1192,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   centre disent le reste. */}
               {!isRollingLocally && !hasRequestedRoll && showingResultPause === null && (
                 <span
-                  className="pointer-events-none absolute bottom-0.5 right-2 whitespace-nowrap text-right text-xs font-black leading-none text-amber-300"
+                  className={`pointer-events-none absolute bottom-0.5 right-2 whitespace-nowrap text-right font-black leading-none text-amber-300 ${isTableScreen ? 'text-base' : 'text-xs'}`}
                   style={{ textShadow: '0 1px 3px rgba(2, 6, 23, 0.95)' }}
                 >
                   {isMyTurn ? 'Glissez le dé' : activePlayer?.name}
@@ -1198,11 +1230,11 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             >
               <div className="flex items-center gap-3 rounded-3xl border border-amber-400/70 bg-slate-950/90 px-5 py-3 shadow-2xl">
                 <Dices className="h-6 w-6 text-amber-400" />
-                <span className="text-sm font-bold text-slate-200">
+                <span className={`font-bold text-slate-200 ${isTableScreen ? 'text-2xl' : 'text-sm'}`}>
                   {/* Le flash s'affiche sur tous les appareils : « vous » n'est
                       juste que sur celui du joueur qui a lancé. */}
                   {isMyTurn ? 'Vous avancez de' : `${activePlayer?.name} avance de`}{' '}
-                  <strong className="text-3xl font-black text-amber-300">{showingResultPause}</strong>
+                  <strong className={`font-black text-amber-300 ${isTableScreen ? 'text-6xl' : 'text-3xl'}`}>{showingResultPause}</strong>
                 </span>
               </div>
             </motion.div>
@@ -1221,7 +1253,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               style={{ zIndex: BOARD_LAYER.overlay }}
               className="pointer-events-none absolute inset-x-0 top-1.5 flex justify-center px-2"
             >
-              <div className="rounded-xl border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-center text-xs font-black text-amber-300 shadow-lg backdrop-blur-sm">
+              <div className={`rounded-xl border border-amber-500/60 bg-amber-950/90 px-3 py-1.5 text-center font-black text-amber-300 shadow-lg backdrop-blur-sm ${isTableScreen ? 'text-lg' : 'text-xs'}`}>
                 {gameState.lastTurnEventMessage}
               </div>
             </motion.div>
@@ -1332,6 +1364,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
 
       {/* --------------------------------------------------------------- legend */}
       <div className="no-scrollbar z-10 flex w-full items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-yellow-400/70 bg-slate-900/80 px-2 py-1">
+          <svg viewBox="-24 -24 48 48" className="h-5 w-5" aria-hidden="true">
+            <CamembertBadge x={0} y={0} color="#EF4444" />
+          </svg>
+          <span className="whitespace-nowrap text-yellow-300">Bord doré : camembert à gagner</span>
+        </div>
         {boardCategories.map(categoryId => {
           const category = CATEGORIES[categoryId];
           const Icon = CATEGORY_ICONS[categoryId];

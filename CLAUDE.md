@@ -265,6 +265,16 @@ Points de vigilance connus :
   l'organisateur parmi les joueurs, ni lui accorder une action de jeu parce qu'il est
   organisateur. Côté client, `gameState.isTableScreen` vient du serveur : ne pas le
   déduire. `gameState.players` peut aussi être vide.
+- En mode tablette, l'énoncé n'est que sur la tablette et chez le lecteur
+  (`isQuestionOffPhones`) : tout ajout à `QuestionModal` qui cite la question doit
+  passer par `isCardMasked`. Le plateau y change de taille entre le jeu et une carte ;
+  ne pas le ramener à une taille unique.
+- Un verdict se corrige (ADR 0012) : `resolveAnswer` garde l'état d'avant dans
+  `answerUndo` et la correction **rejoue** la réponse. Tout nouvel effet d'une réponse
+  sur un joueur doit entrer dans `before`, et tout chemin qui lance le dé ou change
+  l'ordre de la table doit effacer `answerUndo`.
+- Une case camembert se reconnaît à son **socle doré plein** et à son porte-camemberts :
+  un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la
   solution aux clients qui ne doivent pas la voir. Toute donnée sensible ajoutée à
   `GameState` doit y être filtrée.

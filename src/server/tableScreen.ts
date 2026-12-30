@@ -1,4 +1,5 @@
 import { GameSettings, GameState, Player } from '../types';
+import { cardReaderId, isCardReadAloud } from './turnRoles';
 
 /**
  * Le mode tablette : un écran posé au milieu de la table montre le plateau en
@@ -21,6 +22,25 @@ export function isTableScreenSocket(
   hostSocketId: string,
 ): boolean {
   return settings.isTabletMode === true && socketId === hostSocketId;
+}
+
+/**
+ * La question reste-t-elle hors des téléphones, celui du lecteur excepté ?
+ *
+ * Devant une tablette, l'énoncé se lit au milieu de la table ou s'écoute : celui
+ * qui répond ne le retrouve pas dans sa main, sans quoi il joue seul, les yeux
+ * baissés. Demandé en partie par le propriétaire du projet.
+ *
+ * Encore faut-il que quelqu'un puisse la donner. Tablette éteinte et personne pour
+ * lire, la carte revient sur les téléphones : mieux vaut un énoncé en trop qu'un
+ * tour bloqué devant quatre lettres.
+ */
+export function isQuestionOffPhones(
+  state: Pick<GameState, 'settings' | 'players' | 'activePlayerIndex' | 'phase' | 'readerId' | 'isTableScreenOnline'>,
+): boolean {
+  if (state.settings.isTabletMode !== true) return false;
+  return state.isTableScreenOnline === true
+    || (isCardReadAloud(state.settings) && cardReaderId(state) !== null);
 }
 
 /**

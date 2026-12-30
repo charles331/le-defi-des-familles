@@ -1,5 +1,6 @@
 import { GameState, Question } from '../types';
 import { isTableScreenSocket } from './tableScreen';
+import { verdictRevisionFor } from './verdictRevision';
 import { cardReaderId, isCardReadAloud } from './turnRoles';
 
 export interface PublicQuestion extends Omit<Question, 'correctAnswerIndex' | 'explanation' | 'answer'> {
@@ -10,7 +11,7 @@ export interface PublicQuestion extends Omit<Question, 'correctAnswerIndex' | 'e
 
 export interface PublicGameState extends Omit<
   GameState,
-  'currentQuestion' | 'questionsPool' | 'usedQuestionIds' | 'seenQuestionIds' | 'customPacks'
+  'currentQuestion' | 'questionsPool' | 'usedQuestionIds' | 'seenQuestionIds' | 'customPacks' | 'answerUndo'
 > {
   currentQuestion: PublicQuestion | null;
   customPacks?: Array<{ name: string; questionCount: number }>;
@@ -38,11 +39,14 @@ export function createGameStateView(
   state: GameState,
   socketId: string,
   hostSocketId: string,
+  isHostOnline = true,
+  now: number = Date.now(),
 ): PublicGameState {
   const {
     questionsPool: _questionsPool,
     usedQuestionIds: _usedQuestionIds,
     seenQuestionIds: _seenQuestionIds,
+    answerUndo: _answerUndo,
     customPacks,
     currentQuestion,
     ...publicState
@@ -62,6 +66,8 @@ export function createGameStateView(
   return {
     ...publicState,
     isTableScreen: isTableScreenSocket(state.settings, socketId, hostSocketId) || undefined,
+    isTableScreenOnline: state.settings.isTabletMode === true ? isHostOnline : undefined,
+    verdictRevision: verdictRevisionFor(state, socketId, hostSocketId, now) ?? undefined,
     currentQuestion: publicQuestion,
     customPacks: customPacks?.map(pack => ({
       name: pack.name,

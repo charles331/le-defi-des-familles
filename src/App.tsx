@@ -17,6 +17,9 @@ import { LiveChat } from './components/LiveChat';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
+import { soundManager } from './utils/sound';
+import { VerdictRevisionBar } from './components/VerdictRevisionBar';
+import { isQuestionOffPhones } from './server/tableScreen';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
 import { OfflineBanner } from './components/OfflineBanner';
 import { useWakeLock } from './utils/wakeLock';
@@ -368,6 +371,13 @@ export default function App() {
     }
   };
 
+  const handleReviseVerdict = (isCorrect: boolean) => {
+    if (socket && gameState) {
+      soundManager.playClick();
+      socket.emit('revise-verdict', { roomCode: gameState.roomCode, isCorrect });
+    }
+  };
+
   const handleUseBonus = (bonusType: BonusType) => {
     if (socket && gameState) {
       socket.emit('use-bonus', { roomCode: gameState.roomCode, bonusType });
@@ -532,14 +542,6 @@ export default function App() {
     return (
       <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
         {seatRequestLayer}
-        <InGameHeader
-          gameState={gameState}
-          onLeaveGame={handleLeaveGame}
-          onTogglePause={handleTogglePause}
-          isHost
-          onRemovePlayer={handleRemovePlayer}
-          onMergePlayer={handleMergePlayer}
-        />
         <React.Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
@@ -547,7 +549,21 @@ export default function App() {
             </div>
           }
         >
-          <TableScreen gameState={gameState} isCardVisible={showQuestionModal} />
+          <TableScreen
+            gameState={gameState}
+            isCardVisible={showQuestionModal}
+            menu={(
+              <InGameHeader
+                gameState={gameState}
+                onLeaveGame={handleLeaveGame}
+                onTogglePause={handleTogglePause}
+                isHost
+                onRemovePlayer={handleRemovePlayer}
+                onMergePlayer={handleMergePlayer}
+                isCompact
+              />
+            )}
+          />
           {gameState.phase === 'game_over' && (
             <VictoryModal
               gameState={gameState}
@@ -632,7 +648,8 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
-            isCardOnTable={gameState.settings.isTabletMode === true}
+            isCardOnTable={isQuestionOffPhones(gameState)}
+            isTableScreenOffline={gameState.isTableScreenOnline === false}
             isPaused={gameState.isPaused === true}
             onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
@@ -661,11 +678,13 @@ export default function App() {
             activePlayer={activePlayer}
             timerSeconds={0}
             questionStartTime={null}
+            onReviseVerdict={gameState.verdictRevision ? handleReviseVerdict : undefined}
             lastAnswerResult={gameState.lastAnswerResult}
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
-            isCardOnTable={gameState.settings.isTabletMode === true}
+            isCardOnTable={isQuestionOffPhones(gameState)}
+            isTableScreenOffline={gameState.isTableScreenOnline === false}
             isPaused={gameState.isPaused === true}
             onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
@@ -696,6 +715,15 @@ export default function App() {
             isHost={isHostPlayer}
           />
         </React.Suspense>
+      )}
+
+      {/* La carte est refermée, le verdict se corrige encore quelques secondes. */}
+      {gameState.verdictRevision && typeof gameState.verdictRevision.remainingMs === 'number' && (
+        <VerdictRevisionBar
+          key={`${gameState.verdictRevision.playerName}_${gameState.phase}`}
+          revision={gameState.verdictRevision}
+          onRevise={handleReviseVerdict}
+        />
       )}
 
       {/* Live Reactions Emoji Toolbar & Overlay */}

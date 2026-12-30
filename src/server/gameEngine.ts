@@ -1,4 +1,6 @@
 import { BoardConfig, CategoryId, GameSettings, GameState } from '../types';
+import { cardReaderId } from './turnRoles';
+import { VERDICT_GRACE_MS } from './verdictRevision';
 
 export function calculateMoves(startTileId: number, steps: number, board: BoardConfig): number[] {
   let paths: number[][] = [[startTileId]];
@@ -25,6 +27,7 @@ export function resolveAnswer(
   settings: GameSettings,
   board: BoardConfig,
   optionIndex: number,
+  now: number = Date.now(),
 ): { isCorrect: boolean; isWinner: boolean; earnedWedge: CategoryId | null } {
   const activePlayer = state.players[state.activePlayerIndex];
   const question = state.currentQuestion;
@@ -33,6 +36,20 @@ export function resolveAnswer(
   }
 
   const isCorrect = optionIndex === question.correctAnswerIndex;
+  state.answerUndo = {
+    playerId: activePlayer.id,
+    readerId: cardReaderId(state),
+    isCorrect,
+    question,
+    activeQuestionBonus: state.activeQuestionBonus ?? null,
+    before: {
+      wedges: [...activePlayer.wedges],
+      score: activePlayer.score,
+      totalAnswersCount: activePlayer.totalAnswersCount,
+      correctAnswersCount: activePlayer.correctAnswersCount,
+    },
+    closesAt: null,
+  };
   activePlayer.totalAnswersCount += 1;
   if (isCorrect) {
     activePlayer.correctAnswersCount += 1;
@@ -64,6 +81,7 @@ export function resolveAnswer(
   if (isWinner) {
     state.winnerId = activePlayer.id;
     state.phase = 'game_over';
+    state.answerUndo.closesAt = now + VERDICT_GRACE_MS;
   } else {
     state.phase = 'evaluating';
   }
@@ -86,7 +104,12 @@ export function resolveAnswer(
   return { isCorrect, isWinner, earnedWedge };
 }
 
-export function advanceTurn(state: GameState): void {
+export function advanceTurn(state: GameState, now: number = Date.now()): void {
+  // Une carte passée sans réponse n'a pas de verdict à corriger, et ne doit pas
+  // rouvrir celui de la précédente.
+  state.answerUndo = state.answerUndo && state.phase === 'evaluating'
+    ? { ...state.answerUndo, readerId: cardReaderId(state), closesAt: now + VERDICT_GRACE_MS }
+    : null;
   // On capture le résumé de la carte avant de l'effacer : il reste affiché sur le
   // plateau jusqu'à ce que la carte suivante soit tirée, pour que la table ait le
   // temps de lire le « Le saviez-vous ? » même si un autre joueur a déjà cliqué.
@@ -147,6 +170,7 @@ export function resetGameForNewRound(state: GameState): void {
   state.activeQuestionBonus = null;
   state.bigLeapThisTurn = null;
   state.firstPlayerDraw = null;
+  state.answerUndo = null;
   state.lastQuestionRecap = null;
   state.isPaused = false;
   state.pausedAt = null;
@@ -179,6 +203,8 @@ export function removePlayerFromGame(state: GameState, playerId: string): boolea
   if (index < 0) return false;
 
   const wasActive = index === state.activePlayerIndex;
+  // L'ordre de la table a changé : le verdict précédent ne se rejoue plus.
+  state.answerUndo = null;
   state.players.splice(index, 1);
 
   if (state.players.length === 0) {

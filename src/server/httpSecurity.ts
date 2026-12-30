@@ -68,7 +68,8 @@ export const PERMISSIONS_POLICY = [
   'autoplay=(self)',
   // La tablette du milieu de table doit rester allumée sans qu'on la touche.
   'screen-wake-lock=(self)',
-  'fullscreen=()',
+  // La même tablette passe en plein écran : la barre du navigateur mange le plateau.
+  'fullscreen=(self)',
   'geolocation=()',
   'payment=()',
   'usb=()',

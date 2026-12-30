@@ -6,6 +6,7 @@ import { io as connect, Socket as ClientSocket } from 'socket.io-client';
 import { reviveStoredRoom } from '../roomStore';
 import { GameSocketServer, Room, attachGameSocketServer } from '../src/server/gameSocketServer';
 import { sanitizeSettings } from '../src/server/inputValidation';
+import { isQuestionOffPhones } from '../src/server/tableScreen';
 import type { Question } from '../src/types';
 
 /**
@@ -235,4 +236,47 @@ test('le mode survit à une sauvegarde relue du disque', async () => {
   assert.equal(revived.settings.isTabletMode, true);
   assert.equal(revived.hostSocketId, tabletId);
   assert.equal(revived.reconnectTokens.get(tabletId), sessionToken);
+});
+
+test('la question quitte les téléphones, sauf s’il ne reste personne pour la donner', async () => {
+  const ctx = await startedTable(['Léa', 'Tom'], { isReaderMode: true, enableBonuses: false });
+  await reachQuestion(ctx);
+  await until(() => ctx.active().state.phase === 'question', 'carte reçue');
+  assert.equal(ctx.active().state.isTableScreenOnline, true);
+  assert.equal(isQuestionOffPhones(ctx.active().state), true);
+
+  ctx.tablet.socket.disconnect();
+  await until(() => ctx.active().state.isTableScreenOnline === false, 'tablette perdue');
+  assert.equal(isQuestionOffPhones(ctx.active().state), true, 'le lecteur la lit encore');
+
+  const alone = { ...ctx.active().state, settings: { ...ctx.active().state.settings, isReaderMode: false, enableLiveCamera: false } };
+  assert.equal(isQuestionOffPhones(alone), false, 'sans tablette ni lecteur, elle revient');
+});
+
+test('seul le lecteur corrige le verdict, et toute la table le voit', async () => {
+  const ctx = await startedTable(['Léa', 'Tom'], { isReaderMode: true, enableBonuses: false });
+  await reachQuestion(ctx);
+  const player = ctx.active();
+  const reader = ctx.phones.find(phone => phone !== player)!;
+  player.socket.emit('submit-answer', { roomCode: ctx.roomCode, optionIndex: -1 });
+  await until(() => ctx.room.gameState.phase === 'evaluating', 'verdict');
+
+  for (const cheat of [player, ctx.tablet]) cheat.socket.emit('revise-verdict', { roomCode: ctx.roomCode, isCorrect: true });
+  reader.socket.emit('revise-verdict', { roomCode: ctx.roomCode, isCorrect: 'oui' });
+  await settle();
+  assert.equal(ctx.room.gameState.lastAnswerResult?.isCorrect, false);
+
+  player.socket.emit('next-turn', { roomCode: ctx.roomCode });
+  await until(() => reader.state.phase === 'rolling' && reader.state.verdictRevision, 'recours offert après la carte');
+  reader.socket.emit('revise-verdict', { roomCode: ctx.roomCode, isCorrect: true });
+  await until(() => ctx.tablet.state.lastAnswerResult?.isRevised, 'verdict corrigé sur la tablette');
+  assert.equal(ctx.active(), player, 'le tour est revenu');
+
+  player.socket.emit('next-turn', { roomCode: ctx.roomCode });
+  await until(() => ctx.room.gameState.phase === 'rolling', 'suite');
+  ctx.active().socket.emit('roll-dice', { roomCode: ctx.roomCode });
+  await until(() => ctx.room.gameState.phase === 'moving', 'dé lancé');
+  reader.socket.emit('revise-verdict', { roomCode: ctx.roomCode, isCorrect: false });
+  await settle();
+  assert.equal(ctx.room.gameState.phase, 'moving', 'le dé relancé clôt le recours');
 });

@@ -358,6 +358,8 @@ export function reviveStoredRoom(
         : players.some(player => player.id === storedState.readerId)
           ? storedState.readerId
           : undefined,
+      // Quelques secondes de recours ne survivent pas à un redémarrage.
+      answerUndo: null,
       settings,
       players,
       customPacks,

@@ -106,6 +106,7 @@ test('sans hôte fiable, la CSP s’en tient à self', () => {
 test('la Permissions-Policy ouvre caméra et micro à la page, ferme le reste', () => {
   assert.match(PERMISSIONS_POLICY, /camera=\(self\)/);
   assert.match(PERMISSIONS_POLICY, /microphone=\(self\)/);
+  assert.match(PERMISSIONS_POLICY, /fullscreen=\(self\)/, 'plein écran de la tablette');
   assert.match(PERMISSIONS_POLICY, /geolocation=\(\)/);
   assert.match(PERMISSIONS_POLICY, /payment=\(\)/);
 });

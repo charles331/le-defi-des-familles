@@ -212,6 +212,12 @@ export interface GameState {
    */
   isTableScreen?: boolean;
   /**
+   * Mode tablette : l'écran du milieu est-il connecté ? Posé lui aussi à l'envoi.
+   * Les téléphones s'en servent pour savoir si la question se lit ailleurs que
+   * chez eux (`isQuestionOffPhones`).
+   */
+  isTableScreenOnline?: boolean;
+  /**
    * Le lecteur de la carte en cours, fixé quand elle est tirée (`turnRoles.ts`).
    * Absent hors d'une carte : le rôle se déduit alors de l'ordre de la table.
    */
@@ -235,7 +241,25 @@ export interface GameState {
     isCorrect: boolean;
     selectedOption: number;
     earnedWedge: CategoryId | null;
+    /** Le lecteur est revenu sur son verdict (`verdictRevision.ts`). */
+    isRevised?: boolean;
   } | null;
+  /**
+   * De quoi rejouer le dernier verdict si le lecteur le corrige. Ne quitte jamais le
+   * serveur, ni la mémoire : il ne vaut que quelques secondes.
+   */
+  answerUndo?: {
+    playerId: string;
+    readerId: string | null;
+    isCorrect: boolean;
+    question: Question;
+    activeQuestionBonus: ActiveQuestionBonus | null;
+    before: Pick<Player, 'wedges' | 'score' | 'totalAnswersCount' | 'correctAnswersCount'>;
+    /** Fin du délai, posée quand la carte se referme. */
+    closesAt: number | null;
+  } | null;
+  /** Vue du seul lecteur : le verdict qu'il peut encore corriger. */
+  verdictRevision?: { playerName: string; isCorrect: boolean; remainingMs: number | null };
   winnerId: string | null;
   /** Tirage d'ouverture, absent tant que la partie n'a pas été lancée. */
   firstPlayerDraw?: FirstPlayerDraw | null;

@@ -17,6 +17,7 @@ import { rollDie } from './diceThrow';
 import { createGameStateView, isDesignatedReader } from './gameStateView';
 import { judgeAnswer } from './answerRules';
 import { describeRecoveredSeat, mergeSeatInto, normalizeSeatName } from './seats';
+import { reviseVerdict, verdictRevisionFor } from './verdictRevision';
 import { createTableSeat, isTableDeserted, isTableScreenSocket } from './tableScreen';
 import {
   REFUSED_RECENTLY,
@@ -264,13 +265,13 @@ export function attachGameSocketServer(
     for (const socketId of room.sockets.keys()) {
       io.to(socketId).emit(
         'game-state-update',
-        createGameStateView(room.gameState, socketId, room.hostSocketId),
+        gameStateFor(room, socketId),
       );
     }
   }
 
   function gameStateFor(room: Room, socketId: string) {
-    return createGameStateView(room.gameState, socketId, room.hostSocketId);
+    return createGameStateView(room.gameState, socketId, room.hostSocketId, room.sockets.has(room.hostSocketId));
   }
 
   function closeRoom(code: string, reason: string): boolean {
@@ -311,6 +312,9 @@ export function attachGameSocketServer(
     transferFirstPlayerRoll(room.gameState, previousSeatId, socket.id);
     // Le lecteur de la carte revenu à temps la retrouve sous sa nouvelle connexion.
     if (room.gameState.readerId === previousSeatId) room.gameState.readerId = socket.id;
+    const undo = room.gameState.answerUndo;
+    if (undo?.readerId === previousSeatId) undo.readerId = socket.id;
+    if (undo?.playerId === previousSeatId) undo.playerId = socket.id;
 
     room.sockets.delete(previousSeatId);
     room.sockets.set(socket.id, seat);
@@ -1047,7 +1051,7 @@ export function attachGameSocketServer(
       io.to(data.sourcePlayerId).emit('room-joined', {
         roomCode: room.code,
         player: merged.seat,
-        gameState: createGameStateView(room.gameState, data.sourcePlayerId, room.hostSocketId),
+        gameState: gameStateFor(room, data.sourcePlayerId),
         generationToken: merged.seat.isHost ? room.generationToken : undefined,
         sessionToken: token,
       });
@@ -1384,6 +1388,7 @@ export function attachGameSocketServer(
         seed: Math.floor(Math.random() * 0x7fffffff) + 1,
       };
       room.gameState.phase = 'moving';
+      room.gameState.answerUndo = null;
       room.gameState.lastTurnEventMessage = null;
       room.gameState.bonusAwardedThisTurn = null;
       room.gameState.surpriseSpinThisTurn = false;
@@ -1585,6 +1590,21 @@ export function attachGameSocketServer(
       const board = buildBoard(room.settings.boardType, room.gameState.boardCategories);
       resolveAnswer(room.gameState, room.settings, board, verdict.optionIndex);
       emitGameState(room);
+    });
+
+    // Le lecteur revient sur son verdict (`verdictRevision.ts`). Le client ne dit que
+    // « bonne » ou « ratée » : score, camembert et tour sont recalculés ici.
+    on('revise-verdict', (data: { roomCode: string; isCorrect: unknown }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id) || isPaused(room)) return;
+      if (typeof data.isCorrect !== 'boolean') return;
+      const now = Date.now();
+      if (!verdictRevisionFor(room.gameState, socket.id, room.hostSocketId, now)) return;
+
+      const board = buildBoard(room.settings.boardType, room.gameState.boardCategories);
+      if (!reviseVerdict(room.gameState, room.settings, board, data.isCorrect, now)) return;
+      emitGameState(room);
+      persist();
     });
 
     // Next Turn or Extra Turn

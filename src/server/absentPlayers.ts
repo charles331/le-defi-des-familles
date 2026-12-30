@@ -90,6 +90,7 @@ export function skipAbsentActivePlayer(state: GameState, now: number): boolean {
   // laisserait rejouer un joueur qui venait de bien répondre, d'où l'index
   // imposé ensuite.
   advanceTurn(state);
+  state.answerUndo = null;
   state.activePlayerIndex = nextIndex;
   state.lastTurnEventMessage = `📵 ${absent.name || 'Un joueur'} a perdu la connexion : son tour passe.`;
   return true;
