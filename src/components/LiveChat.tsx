@@ -4,7 +4,8 @@ import { soundManager } from '../utils/sound';
 import { REACTION_EMOJIS } from '../config/reactions';
 
 interface LiveChatProps {
-  onSendEmoji: (emoji: string) => void;
+  /** Absent sur la tablette du milieu : elle montre les réactions sans en envoyer. */
+  onSendEmoji?: (emoji: string) => void;
   emojiEvent: EmojiReaction | null;
 }
 
@@ -99,6 +100,7 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
       </div>
 
       {/* Réactions : un bouton replié dans le coin, la palette à la demande */}
+      {onSendEmoji && (
       <div
         ref={paletteRef}
         className="fixed bottom-3 right-3 z-30 flex items-center justify-end gap-1.5 rounded-full border border-slate-700 bg-slate-900/95 p-1.5 shadow-lg backdrop-blur-sm"
@@ -135,6 +137,7 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
           {isOpen ? '✕' : '😄'}
         </button>
       </div>
+      )}
     </>
   );
 };

@@ -11,13 +11,14 @@ import {
 } from './types';
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
 import { BOARD_PRESETS } from './data/boards';
-import { Lobby } from './components/Lobby';
+import { Lobby, RoomMode } from './components/Lobby';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
+import { useWakeLock } from './utils/wakeLock';
 import { questionRevealDelayMs, usePrefersReducedMotion } from './utils/motion';
 
 const VictoryModal = React.lazy(() =>
@@ -31,6 +32,9 @@ const LiveCameraProvider = React.lazy(() =>
 );
 const GameCanvasBoard = React.lazy(() =>
   import('./components/GameCanvasBoard').then(module => ({ default: module.GameCanvasBoard }))
+);
+const TableScreen = React.lazy(() =>
+  import('./components/TableScreen').then(module => ({ default: module.TableScreen }))
 );
 const QuestionModal = React.lazy(() =>
   import('./components/QuestionModal').then(module => ({ default: module.QuestionModal }))
@@ -53,6 +57,10 @@ export default function App() {
   // le temps que la table voie qui commence et pourquoi.
   const [showDrawResult, setShowDrawResult] = useState<boolean>(false);
   const wasDrawingRef = useRef<boolean>(false);
+
+  // La tablette du milieu de table organise sans jouer ; le serveur le dit.
+  const isTableScreen = gameState?.isTableScreen === true;
+  useWakeLock(isTableScreen);
 
   // Hold the question card back until the 3D pawn has actually hopped onto the
   // destination tile. The delay tracks the dice value, since a 6 takes longer
@@ -242,11 +250,11 @@ export default function App() {
   }, []);
 
   // Handlers
-  const handleCreateRoom = (playerData: Partial<Player>, isLocal: boolean) => {
+  const handleCreateRoom = (playerData: Partial<Player>, mode: RoomMode) => {
     if (socket) {
       socket.emit('create-room', {
         player: playerData,
-        settings: { isLocalMode: isLocal }
+        settings: { isLocalMode: mode === 'local', isTabletMode: mode === 'tablet' }
       });
     }
   };
@@ -451,7 +459,7 @@ export default function App() {
     );
   }
 
-  const isHostPlayer = gameState.players.find(player => player.id === currentUserId)?.isHost ?? false;
+  const isHostPlayer = isTableScreen || (gameState.players.find(player => player.id === currentUserId)?.isHost ?? false);
 
   // Tirage du premier joueur : plateau et questions n'ont rien à faire à l'écran
   // tant que la table ne sait pas qui ouvre la partie.
@@ -481,6 +489,42 @@ export default function App() {
             onContinue={() => setShowDrawResult(false)}
           />
         </React.Suspense>
+      </div>
+    );
+  }
+
+  // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
+  // recouvrent, et aucune commande de jeu n'y est montée.
+  if (isTableScreen) {
+    return (
+      <div className="flex min-h-dvh flex-col bg-slate-950 text-slate-100 select-none landscape:h-dvh">
+        {seatRequestLayer}
+        <InGameHeader
+          gameState={gameState}
+          onLeaveGame={handleLeaveGame}
+          onTogglePause={handleTogglePause}
+          isHost
+          onRemovePlayer={handleRemovePlayer}
+          onMergePlayer={handleMergePlayer}
+        />
+        <React.Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
+              Préparation du plateau…
+            </div>
+          }
+        >
+          <TableScreen gameState={gameState} isCardVisible={showQuestionModal} />
+          {gameState.phase === 'game_over' && (
+            <VictoryModal
+              gameState={gameState}
+              onPlayAgain={handleStartGame}
+              onReturnToLobby={handleReturnToLobby}
+              isHost
+            />
+          )}
+        </React.Suspense>
+        <LiveChat emojiEvent={emojiEvent} />
       </div>
     );
   }
@@ -555,6 +599,7 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
+            isCardOnTable={gameState.settings.isTabletMode === true}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
@@ -585,6 +630,7 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
+            isCardOnTable={gameState.settings.isTabletMode === true}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}

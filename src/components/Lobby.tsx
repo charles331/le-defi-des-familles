@@ -15,7 +15,7 @@ import {
 } from '../utils/profileStorage';
 import { 
   Users, Play, Plus, Copy, Check, Sparkles, Smartphone, Globe, Shield, 
-  Crown, Wand2, QrCode, LogOut, Trash2, SlidersHorizontal, ChevronDown
+  Crown, Wand2, QrCode, LogOut, Trash2, SlidersHorizontal, ChevronDown, Tablet
 } from 'lucide-react';
 
 const BoardCustomizer = React.lazy(() =>
@@ -28,12 +28,15 @@ const DIFFICULTY_LABEL: Record<DifficultyLevel, string> = {
   adulte: '🏆 Adulte',
 };
 
+/** Comment la table se joue, choisi à la création du salon. */
+export type RoomMode = 'online' | 'local' | 'tablet';
+
 interface LobbyProps {
   gameState: GameState | null;
   currentUserId: string;
   generationToken?: string;
   codeFromUrl?: string | null;
-  onCreateRoom: (playerData: Partial<Player>, isLocal: boolean) => void;
+  onCreateRoom: (playerData: Partial<Player>, mode: RoomMode) => void;
   onJoinRoom: (roomCode: string, playerData: Partial<Player>) => void;
   onAddLocalPlayer: (playerData: Partial<Player>) => void;
   onRemoveLocalPlayer: (playerId: string) => void;
@@ -95,8 +98,12 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [localColor, setLocalColor] = useState('#3B82F6');
   const [localDifficulty, setLocalDifficulty] = useState<DifficultyLevel>('enfant');
 
-  const me = gameState?.players.find(p => p.id === currentUserId) || gameState?.players[0];
-  const isHost = me?.isHost || false;
+  // La tablette du milieu organise sans jouer : aucun joueur n'est « moi » ici.
+  const isTableScreen = gameState?.isTableScreen === true;
+  const me = isTableScreen
+    ? undefined
+    : gameState?.players.find(p => p.id === currentUserId) || gameState?.players[0];
+  const isHost = isTableScreen || me?.isHost || false;
   const connectedPlayers = gameState?.players.filter(p => p.isConnected) || [];
   const readyCount = connectedPlayers.filter(p => p.isReady).length;
   const everyoneReady = connectedPlayers.length > 0 && readyCount === connectedPlayers.length;
@@ -110,7 +117,13 @@ export const Lobby: React.FC<LobbyProps> = ({
     soundManager.playClick();
     saveStoredProfile({ name: playerName, avatarId, color, difficulty });
     setHasSavedProfile(true);
-    onCreateRoom({ name: playerName, avatarId, color, difficulty }, isLocal);
+    onCreateRoom({ name: playerName, avatarId, color, difficulty }, isLocal ? 'local' : 'online');
+  };
+
+  // Pas de prénom ni de profil : la tablette n'est le joueur de personne.
+  const handleCreateTablet = () => {
+    soundManager.playClick();
+    onCreateRoom({}, 'tablet');
   };
 
   const handleJoinSubmit = (e?: React.FormEvent) => {
@@ -203,7 +216,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               Code de la Salle : <span className="text-amber-400 font-mono tracking-wider">{gameState.roomCode}</span>
             </h2>
             <p className="text-xs text-slate-300">
-              {gameState.settings.isLocalMode ? '🎮 Mode local — passez l’appareil à chaque tour' : '🌐 Mode en ligne — un appareil par joueur'}
+              {gameState.settings.isLocalMode ? '🎮 Mode local — passez l’appareil à chaque tour' : gameState.settings.isTabletMode ? '📺 Mode tablette — le plateau au milieu, chacun joue sur son téléphone' : '🌐 Mode en ligne — un appareil par joueur'}
             </p>
           </div>
 
@@ -277,6 +290,21 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         )}
 
+        {isTableScreen && (
+          <div className="rounded-3xl border-2 border-amber-500/40 bg-slate-900 p-6 text-center text-white">
+            <p className="text-base font-bold text-slate-300">
+              Sur votre téléphone, ouvrez <strong className="text-white">{window.location.host}</strong>, touchez
+              « Rejoindre » et tapez
+            </p>
+            <p className="my-2 font-mono text-5xl font-black tracking-widest text-amber-400 sm:text-6xl">
+              {gameState.roomCode}
+            </p>
+            <p className="text-sm font-semibold text-slate-400">
+              Cette tablette montre le plateau et ne joue pas. Posez-la au milieu de la table.
+            </p>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           {/* Players List & Avatar Profile Section */}
@@ -299,6 +327,11 @@ export const Lobby: React.FC<LobbyProps> = ({
 
               {/* Player Cards */}
               <div className="space-y-2.5 max-h-64 overflow-y-auto p-1 custom-scrollbar">
+                {gameState.players.length === 0 && (
+                  <p className="py-6 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
+                    Personne pour l’instant : les joueurs apparaîtront ici.
+                  </p>
+                )}
                 {gameState.players.map((p) => {
                   const avatar = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
                   const isMe = p.id === currentUserId;
@@ -356,6 +389,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             {/* Profil compact : mêmes principes que sur l'écran d'accueil. */}
+            {!isTableScreen && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
               <button
                 type="button"
@@ -395,8 +429,9 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </div>
               )}
             </div>
+            )}
 
-            {!gameState.settings.isLocalMode && (
+            {!gameState.settings.isLocalMode && !isTableScreen && (
               <button
                 onClick={() => {
                   soundManager.playClick();
@@ -718,6 +753,13 @@ export const Lobby: React.FC<LobbyProps> = ({
             >
               <Smartphone className="w-4 h-4 text-amber-400" />
               Jouer sur un seul appareil (mode local)
+            </button>
+            <button
+              onClick={handleCreateTablet}
+              className="w-full py-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 border border-slate-700 transition-all"
+            >
+              <Tablet className="w-4 h-4 text-amber-400" />
+              Cette tablette sert de plateau (chacun son téléphone)
             </button>
           </div>
         )}

@@ -66,6 +66,8 @@ export const PERMISSIONS_POLICY = [
   'microphone=(self)',
   'clipboard-write=(self)',
   'autoplay=(self)',
+  // La tablette du milieu de table doit rester allumée sans qu'on la touche.
+  'screen-wake-lock=(self)',
   'fullscreen=()',
   'geolocation=()',
   'payment=()',
@@ -74,7 +76,6 @@ export const PERMISSIONS_POLICY = [
   'hid=()',
   'midi=()',
   'display-capture=()',
-  'screen-wake-lock=()',
   'accelerometer=()',
   'gyroscope=()',
   'magnetometer=()',

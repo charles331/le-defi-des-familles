@@ -1,19 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
 import { ActiveQuestionBonus, BonusType, Question, Player, CategoryId } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { LiveSpotlight } from './LiveSpotlight';
 import { resolveReaderId } from '../server/turnRoles';
-import { BONUS_LOOK, EMPTY_SLOT_COLOR, SURPRISE_WHEEL, jokerCanEarnWedge } from '../server/bonuses';
+import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
+import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
 import { Timer, CheckCircle2, XCircle, Sparkles, HelpCircle, ArrowRight, Eye, EyeOff, BookOpen, Gift } from 'lucide-react';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
-
-/** Durée de la rotation de la roue surprise, la même sur tous les écrans. */
-const WHEEL_SPIN_MS = 3500;
 
 interface QuestionModalProps {
   question: Question;
@@ -34,6 +31,8 @@ interface QuestionModalProps {
   isMyTurn: boolean;
   isReaderMode?: boolean;
   isLocalMode?: boolean;
+  /** Mode tablette : l'énoncé est déjà lu par toute la table sur l'écran du milieu. */
+  isCardOnTable?: boolean;
   allPlayers?: Player[];
   currentUserId?: string;
   onSubmitAnswer: (optionIndex: number) => void;
@@ -62,6 +61,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   isMyTurn,
   isReaderMode = false,
   isLocalMode = false,
+  isCardOnTable = false,
   allPlayers = [],
   readerId: pinnedReaderId,
   currentUserId,
@@ -90,8 +90,6 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // Boîte mystère : le bonus gagné se dévoile en lançant une roue. Le serveur a
   // déjà décidé du résultat *et* du quartier ; la roue ne fait que le révéler
   // avec du panache, sur tous les écrans à la fois.
-  const [wheelSettled, setWheelSettled] = useState(false);
-  const [wheelSpinMs, setWheelSpinMs] = useState(0);
   const [wheelDismissed, setWheelDismissed] = useState(false);
   // L'inventaire des bonus vit dans un popup ouvert par un bouton en bas de
   // carte, au lieu d'occuper en permanence l'espace de la question.
@@ -149,7 +147,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // par un choix à l'aveugle. Les cartes ouvertes avaient déjà leur filet (« passer
   // la question »), les QCM et les Vrai/Faux n'en avaient aucun. Faute de lecteur,
   // la carte s'affiche donc normalement, comme hors mode lecteur.
-  const isCardMasked = Boolean(isReaderMode && isIActivePlayer && !lastAnswerResult && readerId !== null);
+  //
+  // Devant la tablette non plus : l'énoncé s'affiche au milieu de la table, et le
+  // cacher sur le seul téléphone de celui qui répond n'aurait aucun sens.
+  const isCardMasked = Boolean(isReaderMode && !isCardOnTable && isIActivePlayer && !lastAnswerResult && readerId !== null);
   const isAnswered = lastAnswerResult !== null;
   // Case Surprise : tant que la roue n'est pas terminée, le serveur laisse
   // `questionStartTime` à null. Le minuteur reste alors gelé sur toute la table
@@ -280,8 +281,6 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     setSelectedIdx(null);
     setIsSolutionHeld(false);
     setHasRevealedOnce(false);
-    setWheelSettled(false);
-    setWheelSpinMs(0);
     setWheelDismissed(false);
     setBonusPickerOpen(false);
   }, [question.id]);
@@ -322,52 +321,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const jokerUsable = jokerCount > 0 && jokerCanEarn;
   const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable;
 
-  // La roue tourne cinq tours puis s'arrête sur le quartier décidé par le serveur
-  // (bonus ou case vide). Rien n'est tiré ici : c'est la condition pour qu'elle
-  // s'arrête au même endroit sur tous les écrans — le client tirait son propre
-  // quartier, et deux quartiers portent le même 50/50.
-  const wheelStartedAt = surpriseWheel?.startedAt ?? null;
-  const wheelSpinning = wheelStartedAt !== null && !wheelSettled;
-  // La roue ne bouge qu'une fois sa durée connue. L'angle vient de la propriété,
-  // la durée d'un effet : au premier rendu qui suit le lancer, l'angle était déjà
-  // celui de l'arrivée alors que la durée valait encore zéro — la roue sautait sur
-  // son quartier sans tourner. Elle reste donc à zéro un rendu de plus.
-  const wheelLanding = 360 * 5 - ((surpriseWheel?.slot ?? 0) * 60 + 30);
-  const wheelAngle = wheelStartedAt !== null && (wheelSpinMs > 0 || wheelSettled)
-    ? wheelLanding
-    : 0;
-
-  // L'arrivée de l'instant du lancer déclenche la même roue partout.
-  //
-  // `startedAt` sert de **signal**, pas de chronomètre : la durée part de l'instant
-  // où l'écran reçoit le lancer, et non d'une comparaison avec l'horloge du
-  // serveur. Un premier jet retranchait le temps écoulé, ce qui avait l'air plus
-  // juste et ne l'était pas : un téléphone dont l'horloge avance de quatre
-  // secondes calculait une roue déjà terminée et sautait toute l'animation. Le prix
-  // de ce choix est qu'un écran qui revient en pleine roue la rejoue en entier —
-  // il verra ce qu'il a manqué, et il s'arrête sur le même quartier.
-  useEffect(() => {
-    if (wheelStartedAt === null) {
-      setWheelSettled(false);
-      setWheelSpinMs(0);
-      return;
-    }
-    setWheelSpinMs(WHEEL_SPIN_MS);
-    setWheelSettled(false);
-    soundManager.playClick();
-    const timer = window.setTimeout(() => {
-      setWheelSettled(true);
-      if (bonusAwardedThisTurn) soundManager.playCorrect(); else soundManager.playWrong();
-    }, WHEEL_SPIN_MS);
-    return () => window.clearTimeout(timer);
-  }, [wheelStartedAt]);
-
-  const wheelBackground = `conic-gradient(${SURPRISE_WHEEL
-    .map((slot, i) => {
-      const color = slot ? BONUS_LOOK[slot].color : EMPTY_SLOT_COLOR;
-      return `${color} ${i * 60}deg ${(i + 1) * 60}deg`;
-    })
-    .join(', ')})`;
+  const wheelSpin = useSurpriseWheel(surpriseWheel, bonusAwardedThisTurn);
   // La roue est un rituel d'avant-question : jamais après la réponse. Sans le
   // garde `!isAnswered`, elle réapparaissait en phase « evaluating », car cette
   // phase remonte un nouveau modal (état local réinitialisé) alors que
@@ -874,35 +828,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               <p className="-mt-1.5 text-center text-xs font-bold text-slate-600 dark:text-slate-300">
                 {isMyTurn ? 'C’est votre roue' : `La roue de ${activePlayer.name}`}
               </p>
-              <div className="relative h-44 w-44">
-                <div className="absolute left-1/2 top-[-2px] z-10 h-0 w-0 -translate-x-1/2 border-x-8 border-t-[14px] border-x-transparent border-t-slate-900 dark:border-t-white" />
-                {/* La rotation est confiée à Motion, et non à une transition CSS.
-                    Une transition ne démarre que si sa durée existait *avant* le
-                    changement de valeur : React posait les deux dans le même
-                    rendu, la roue sautait donc directement à son quartier, sans
-                    tourner. Mesuré au banc — 150° dès la cinquantième
-                    milliseconde, immobile ensuite. */}
-                <motion.div
-                  className="h-full w-full rounded-full border-4 border-white shadow-lg dark:border-slate-700"
-                  style={{ background: wheelBackground }}
-                  animate={{ rotate: wheelAngle }}
-                  transition={wheelSpinMs > 0
-                    ? { duration: wheelSpinMs / 1000, ease: [0.17, 0.67, 0.12, 0.99] }
-                    : { duration: 0 }}
-                >
-                  {SURPRISE_WHEEL.map((slot, i) => (
-                    <span
-                      key={i}
-                      className="absolute left-1/2 top-1/2 text-xl"
-                      style={{ transform: `translate(-50%, -50%) rotate(${i * 60 + 30}deg) translateY(-58px) rotate(-${i * 60 + 30}deg)` }}
-                    >
-                      {slot ? BONUS_LOOK[slot].emoji : ''}
-                    </span>
-                  ))}
-                </motion.div>
-                <div className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-200 bg-white shadow dark:border-slate-600 dark:bg-slate-800" />
-              </div>
-              {wheelSettled ? (
+              <SurpriseWheelDisc spin={wheelSpin} />
+              {wheelSpin.settled ? (
                 <>
                   <p className="text-center text-base font-black text-slate-900 dark:text-white">
                     {bonusAwardedThisTurn
@@ -931,20 +858,20 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               ) : isMyTurn ? (
                 <button
                   type="button"
-                  disabled={wheelSpinning}
+                  disabled={wheelSpin.spinning}
                   onClick={() => {
-                    if (wheelSpinning) return;
+                    if (wheelSpin.spinning) return;
                     // On n'envoie qu'un geste : le serveur retient l'instant du
                     // lancer, et le quartier était décidé sur la case Surprise.
                     onSpinSurpriseWheel?.();
                   }}
                   className="tap-target w-full rounded-xl bg-pink-500 py-2.5 text-sm font-black text-white hover:bg-pink-400 disabled:opacity-60"
                 >
-                  {wheelSpinning ? 'La roue tourne…' : 'Lancer la roue 🎡'}
+                  {wheelSpin.spinning ? 'La roue tourne…' : 'Lancer la roue 🎡'}
                 </button>
               ) : (
                 <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">
-                  {wheelSpinning
+                  {wheelSpin.spinning
                     ? 'La roue tourne…'
                     : `${activePlayer.name} va lancer la roue…`}
                 </p>

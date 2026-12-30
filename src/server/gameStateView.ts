@@ -1,4 +1,5 @@
 import { GameState, Question } from '../types';
+import { isTableScreenSocket } from './tableScreen';
 import { cardReaderId, isCardReadAloud } from './turnRoles';
 
 export interface PublicQuestion extends Omit<Question, 'correctAnswerIndex' | 'explanation' | 'answer'> {
@@ -60,6 +61,7 @@ export function createGameStateView(
 
   return {
     ...publicState,
+    isTableScreen: isTableScreenSocket(state.settings, socketId, hostSocketId) || undefined,
     currentQuestion: publicQuestion,
     customPacks: customPacks?.map(pack => ({
       name: pack.name,
