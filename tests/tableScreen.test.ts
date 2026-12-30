@@ -115,6 +115,7 @@ test('la tablette organise le salon sans y occuper de place de joueur', async ()
   const { tablet, phones } = await table(['Léa', 'Tom']);
   assert.deepEqual(tablet.state.players.map((p: any) => p.name), ['Léa', 'Tom']);
   assert.ok(tablet.state.players.every((p: any) => !p.isHost));
+  assert.notEqual(tablet.state.players[0].color, tablet.state.players[1].color, 'deux pions distincts');
   assert.equal(tablet.state.isTableScreen, true);
   assert.equal(phones[0].state.isTableScreen, undefined, 'un téléphone n’est jamais l’écran de table');
 });

@@ -451,11 +451,17 @@ export function attachGameSocketServer(
     socket: Socket,
     profile: { name: string | null; avatarId: string; color: string; difficulty: Player['difficulty'] },
   ): void {
+    // Devant la tablette, tous les pions se regardent sur le même plateau : deux
+    // joueurs arrivés avec le profil par défaut y étaient indiscernables.
+    const usedColors = new Set(room.gameState.players.map(player => player.color.toLowerCase()));
+    const color = room.settings.isTabletMode && usedColors.has(profile.color.toLowerCase())
+      ? PLAYER_COLORS.find(candidate => !usedColors.has(candidate.toLowerCase())) ?? profile.color
+      : profile.color;
     const newPlayer: Player = {
       id: socket.id,
       name: profile.name ?? `Joueur ${room.gameState.players.length + 1}`,
       avatarId: profile.avatarId,
-      color: profile.color,
+      color,
       difficulty: profile.difficulty,
       wedges: [],
       currentTileId: 0,

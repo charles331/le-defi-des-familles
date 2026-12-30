@@ -213,7 +213,9 @@ export const Lobby: React.FC<LobbyProps> = ({
               <Sparkles className="w-4 h-4" /> SALON PRIVÉ FAMILIAL
             </div>
             <h2 className="text-2xl sm:text-3xl font-black">
-              Code de la Salle : <span className="text-amber-400 font-mono tracking-wider">{gameState.roomCode}</span>
+              {isTableScreen
+                ? 'Le plateau est prêt'
+                : <>Code de la Salle : <span className="text-amber-400 font-mono tracking-wider">{gameState.roomCode}</span></>}
             </h2>
             <p className="text-xs text-slate-300">
               {gameState.settings.isLocalMode ? '🎮 Mode local — passez l’appareil à chaque tour' : gameState.settings.isTabletMode ? '📺 Mode tablette — le plateau au milieu, chacun joue sur son téléphone' : '🌐 Mode en ligne — un appareil par joueur'}
