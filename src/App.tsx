@@ -7,15 +7,19 @@ import {
   Player,
   EmojiReaction,
   CategoryId,
-  Question
+  SeatRequestView,
 } from './types';
+import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
 import { BOARD_PRESETS } from './data/boards';
-import { Lobby } from './components/Lobby';
+import { Lobby, RoomMode } from './components/Lobby';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
-import { isCardReadAloud } from './server/turnRoles';
+import { cardReaderId, isCardReadAloud } from './server/turnRoles';
+import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
+import { OfflineBanner } from './components/OfflineBanner';
+import { useWakeLock } from './utils/wakeLock';
 import { questionRevealDelayMs, usePrefersReducedMotion } from './utils/motion';
 
 const VictoryModal = React.lazy(() =>
@@ -30,6 +34,9 @@ const LiveCameraProvider = React.lazy(() =>
 const GameCanvasBoard = React.lazy(() =>
   import('./components/GameCanvasBoard').then(module => ({ default: module.GameCanvasBoard }))
 );
+const TableScreen = React.lazy(() =>
+  import('./components/TableScreen').then(module => ({ default: module.TableScreen }))
+);
 const QuestionModal = React.lazy(() =>
   import('./components/QuestionModal').then(module => ({ default: module.QuestionModal }))
 );
@@ -43,10 +50,19 @@ export default function App() {
   const [emojiEvent, setEmojiEvent] = useState<EmojiReaction | null>(null);
   const [showQuestionModal, setShowQuestionModal] = useState<boolean>(false);
   const [generationToken, setGenerationToken] = useState<string>('');
+  // Demandes d'entrée : celles que l'organisateur doit trancher, et celle que
+  // cet appareil attend (voir src/server/seatRequests.ts).
+  const [seatRequests, setSeatRequests] = useState<SeatRequestView[]>([]);
+  const [pendingSeatRequest, setPendingSeatRequest] = useState<{ roomCode: string; name: string; kind: 'reclaim' | 'join' } | null>(null);
   // Le verdict du tirage d'ouverture reste affiché après la bascule en « rolling »,
   // le temps que la table voie qui commence et pourquoi.
   const [showDrawResult, setShowDrawResult] = useState<boolean>(false);
   const wasDrawingRef = useRef<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(false);
+
+  // La tablette du milieu de table organise sans jouer ; le serveur le dit.
+  const isTableScreen = gameState?.isTableScreen === true;
+  useWakeLock(isTableScreen);
 
   // Hold the question card back until the 3D pawn has actually hopped onto the
   // destination tile. The delay tracks the dice value, since a 6 takes longer
@@ -62,6 +78,13 @@ export default function App() {
     }
   }, [gameState?.phase, gameState?.currentQuestion?.id, gameState?.diceValue, reducedMotion]);
 
+  // Une carte affichée sur cet écran est une carte vue : l'appareil s'en souvient
+  // pour les parties suivantes (`utils/seenQuestions.ts`).
+  const shownQuestionId = showQuestionModal ? gameState?.currentQuestion?.id : undefined;
+  useEffect(() => {
+    if (shownQuestionId) recordSeenQuestion(shownQuestionId);
+  }, [shownQuestionId]);
+
   // Le tirage bascule en « rolling » dès qu'il est tranché : on garde l'écran du
   // tirage quelques secondes de plus pour annoncer le vainqueur, sauf si la page
   // a été rechargée après coup — auquel cas il n'y a plus rien à annoncer.
@@ -73,14 +96,19 @@ export default function App() {
     }
 
     if (wasDrawingRef.current && gameState?.firstPlayerDraw?.winnerId) {
-      wasDrawingRef.current = false;
       setShowDrawResult(true);
-      const timer = setTimeout(() => setShowDrawResult(false), 7000);
-      return () => clearTimeout(timer);
     }
-
     wasDrawingRef.current = false;
   }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId]);
+
+  // Le délai vit dans son propre effet : attaché à la phase, un premier joueur qui
+  // lançait le dé dans les sept secondes annulait la minuterie, et l'écran du
+  // tirage restait là jusqu'à ce qu'on le ferme à la main.
+  useEffect(() => {
+    if (!showDrawResult) return;
+    const timer = setTimeout(() => setShowDrawResult(false), 7000);
+    return () => clearTimeout(timer);
+  }, [showDrawResult]);
 
   // Extract URL parameter for join link
   const urlParams = new URLSearchParams(window.location.search);
@@ -101,6 +129,28 @@ export default function App() {
     localStorage.removeItem('tp_fam_session');
     window.history.replaceState(null, '', window.location.pathname);
   };
+
+  // Une seconde de grâce : une coupure plus courte se rétablit sans que personne
+  // ait besoin de l'apprendre.
+  useEffect(() => {
+    if (!socket) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleDisconnect = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setIsOffline(true), 1000);
+    };
+    const handleConnect = () => {
+      clearTimeout(timer);
+      setIsOffline(false);
+    };
+    socket.on('disconnect', handleDisconnect);
+    socket.on('connect', handleConnect);
+    return () => {
+      clearTimeout(timer);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('connect', handleConnect);
+    };
+  }, [socket]);
 
   // Initialize Socket.IO connection
   useEffect(() => {
@@ -125,20 +175,30 @@ export default function App() {
       }
     });
 
+    // Les cartes vues lors des parties précédentes sur cet appareil : le salon
+    // sert d'abord celles que personne autour de la table n'a encore vues.
+    const shareSeenQuestions = (roomCode: string) => {
+      const questionIds = loadSeenQuestionIds();
+      if (questionIds.length > 0) newSocket.emit('share-seen-questions', { roomCode, questionIds });
+    };
+
     newSocket.on('room-created', (data: { roomCode: string; player: Player; gameState: GameState; generationToken?: string; sessionToken?: string }) => {
       setGameState(data.gameState);
       setGenerationToken(data.generationToken ?? '');
       if (data.player?.id) setCurrentUserId(data.player.id);
       setErrorMessage(null);
       persistSession(data.roomCode, data.player.id, data.sessionToken);
+      shareSeenQuestions(data.roomCode);
     });
 
     newSocket.on('room-joined', (data: { roomCode: string; player: Player; gameState: GameState; generationToken?: string; sessionToken?: string }) => {
+      setPendingSeatRequest(null);
       setGameState(data.gameState);
       setGenerationToken(data.generationToken ?? '');
       if (data.player?.id) setCurrentUserId(data.player.id);
       setErrorMessage(null);
       persistSession(data.roomCode, data.player.id, data.sessionToken);
+      shareSeenQuestions(data.roomCode);
     });
 
     newSocket.on('game-state-update', (updatedState: GameState) => {
@@ -165,6 +225,7 @@ export default function App() {
       clearSession();
       setGameState(null);
       setGenerationToken('');
+      setSeatRequests([]);
       setCurrentUserId(newSocket.id || '');
       setShowQuestionModal(false);
       setEmojiEvent(null);
@@ -175,10 +236,31 @@ export default function App() {
       clearSession();
       setGameState(null);
       setGenerationToken('');
+      setSeatRequests([]);
       setCurrentUserId(newSocket.id || '');
       setShowQuestionModal(false);
       setEmojiEvent(null);
       setErrorMessage(null);
+    });
+
+    newSocket.on('seat-requests', (requests: SeatRequestView[]) => {
+      setSeatRequests(Array.isArray(requests) ? requests : []);
+    });
+
+    newSocket.on('seat-request-pending', (pending: { roomCode: string; name: string; kind: 'reclaim' | 'join' }) => {
+      setErrorMessage(null);
+      setPendingSeatRequest(pending);
+    });
+
+    newSocket.on('seat-request-refused', (data?: { message?: string }) => {
+      setPendingSeatRequest(null);
+      setErrorMessage(data?.message || 'L’organisateur n’a pas accepté votre demande.');
+    });
+
+    // Une connexion perdue emporte la demande avec elle, côté serveur.
+    newSocket.on('disconnect', () => {
+      setPendingSeatRequest(null);
+      setSeatRequests([]);
     });
 
     newSocket.on('emoji-received', (emojiData: EmojiReaction) => {
@@ -197,11 +279,11 @@ export default function App() {
   }, []);
 
   // Handlers
-  const handleCreateRoom = (playerData: Partial<Player>, isLocal: boolean) => {
+  const handleCreateRoom = (playerData: Partial<Player>, mode: RoomMode) => {
     if (socket) {
       socket.emit('create-room', {
         player: playerData,
-        settings: { isLocalMode: isLocal }
+        settings: { isLocalMode: mode === 'local', isTabletMode: mode === 'tablet' }
       });
     }
   };
@@ -345,16 +427,6 @@ export default function App() {
     }
   };
 
-  const handleAddCustomPack = (themeName: string, questions: Question[]) => {
-    if (socket && gameState) {
-      socket.emit('add-custom-pack', {
-        roomCode: gameState.roomCode,
-        themeName,
-        questions
-      });
-    }
-  };
-
   const handleLeaveGame = () => {
     if (socket && gameState) {
       socket.emit('leave-room', { roomCode: gameState.roomCode });
@@ -366,12 +438,37 @@ export default function App() {
     setErrorMessage(null);
     setEmojiEvent(null);
     setShowQuestionModal(false);
+    setSeatRequests([]);
   };
+
+  const handleAnswerSeatRequest = (requestId: string, accept: boolean) => {
+    if (socket && gameState) {
+      socket.emit('answer-seat-request', { roomCode: gameState.roomCode, requestId, accept });
+    }
+    // Retirée tout de suite à l'écran ; la liste du serveur suit.
+    setSeatRequests(requests => requests.filter(request => request.id !== requestId));
+  };
+
+  const handleCancelSeatRequest = () => {
+    socket?.emit('cancel-seat-request', {});
+    setPendingSeatRequest(null);
+  };
+
+  // Au-dessus de tous les écrans : une demande peut arriver au salon comme en
+  // pleine partie, et l'attente commence avant d'avoir un état de partie.
+  const seatRequestLayer = (
+    <>
+      <SeatRequestBanner requests={seatRequests} onAnswer={handleAnswerSeatRequest} />
+      <SeatRequestWaiting pending={pendingSeatRequest} onCancel={handleCancelSeatRequest} />
+      <OfflineBanner visible={isOffline} />
+    </>
+  );
 
   // Render Lobby if not in active game or in lobby phase
   if (!gameState || gameState.phase === 'lobby') {
     return (
       <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between selection:bg-amber-500 selection:text-slate-950">
+        {seatRequestLayer}
         <Lobby
           gameState={gameState}
           currentUserId={currentUserId}
@@ -385,7 +482,6 @@ export default function App() {
           onToggleReady={handleToggleReady}
           onUpdateSettings={handleUpdateSettings}
           onStartGame={handleStartGame}
-          onAddCustomPack={handleAddCustomPack}
           onLeaveGame={handleLeaveGame}
           errorMessage={errorMessage}
         />
@@ -393,13 +489,16 @@ export default function App() {
     );
   }
 
-  const isHostPlayer = gameState.players.find(player => player.id === currentUserId)?.isHost ?? false;
+  const isHostPlayer = isTableScreen || (gameState.players.find(player => player.id === currentUserId)?.isHost ?? false);
 
   // Tirage du premier joueur : plateau et questions n'ont rien à faire à l'écran
   // tant que la table ne sait pas qui ouvre la partie.
-  if (gameState.phase === 'first_player_roll' || showDrawResult) {
+  // Personne ne touche la tablette : elle revient au plateau dès que le dé part.
+  const showsDrawVerdict = showDrawResult && !(isTableScreen && gameState.phase !== 'rolling');
+  if (gameState.phase === 'first_player_roll' || showsDrawVerdict) {
     return (
-      <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col">
+      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} bg-slate-950 text-slate-100 flex flex-col`}>
+        {seatRequestLayer}
         <InGameHeader
           gameState={gameState}
           onLeaveGame={handleLeaveGame}
@@ -420,8 +519,45 @@ export default function App() {
             onRollFirstPlayer={handleRollFirstPlayer}
             onEndDraw={handleEndFirstPlayerDraw}
             onContinue={() => setShowDrawResult(false)}
+            isTableScreen={isTableScreen}
           />
         </React.Suspense>
+      </div>
+    );
+  }
+
+  // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
+  // recouvrent, et aucune commande de jeu n'y est montée.
+  if (isTableScreen) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+        {seatRequestLayer}
+        <InGameHeader
+          gameState={gameState}
+          onLeaveGame={handleLeaveGame}
+          onTogglePause={handleTogglePause}
+          isHost
+          onRemovePlayer={handleRemovePlayer}
+          onMergePlayer={handleMergePlayer}
+        />
+        <React.Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
+              Préparation du plateau…
+            </div>
+          }
+        >
+          <TableScreen gameState={gameState} isCardVisible={showQuestionModal} />
+          {gameState.phase === 'game_over' && (
+            <VictoryModal
+              gameState={gameState}
+              onPlayAgain={handleStartGame}
+              onReturnToLobby={handleReturnToLobby}
+              isHost
+            />
+          )}
+        </React.Suspense>
+        <LiveChat emojiEvent={emojiEvent} />
       </div>
     );
   }
@@ -439,6 +575,7 @@ export default function App() {
 
   const gameContent = (
     <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
+      {seatRequestLayer}
       {/* Top Header Controls */}
       <InGameHeader
         gameState={gameState}
@@ -495,7 +632,11 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
+            isCardOnTable={gameState.settings.isTabletMode === true}
+            isPaused={gameState.isPaused === true}
+            onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
+            readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
             onUseBonus={handleUseBonus}
@@ -524,7 +665,11 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
+            isCardOnTable={gameState.settings.isTabletMode === true}
+            isPaused={gameState.isPaused === true}
+            onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
+            readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
             onUseBonus={handleUseBonus}

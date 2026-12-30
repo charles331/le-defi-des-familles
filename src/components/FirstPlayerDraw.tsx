@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Crown, Dices, Hourglass, SkipForward, Smartphone, Timer, Trophy } from 'lucide-react';
 import { FirstPlayerRoll, GameState } from '../types';
 import { AVATARS } from '../data/avatars';
+import { useFitZoom } from '../utils/useFitZoom';
 import { Dice3D } from './Dice3D';
 import { isExpectedToRoll, pendingRollers, rankDrawRolls, tieBreakOf } from '../server/firstPlayerDraw';
 
@@ -16,6 +17,8 @@ interface FirstPlayerDrawProps {
   onEndDraw: () => void;
   /** Ferme l'annonce du vainqueur et laisse la partie commencer. */
   onContinue: () => void;
+  /** Écran du milieu de table : en grand, sur deux colonnes, sans défilement. */
+  isTableScreen?: boolean;
 }
 
 /** Temps de réaction lisible : « 1,4 s ». */
@@ -49,6 +52,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
   onRollFirstPlayer,
   onEndDraw,
   onContinue,
+  isTableScreen = false,
 }) => {
   const draw = gameState.firstPlayerDraw ?? null;
   const rolls = useMemo(() => draw?.rolls ?? [], [draw?.rolls]);
@@ -240,9 +244,14 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
         pending.length > 1 ? 'vent' : 't'
       } encore lancer.`;
 
+  const { boxRef, contentRef } = useFitZoom(
+    `${rolls.length}|${gameState.players.length}|${announcedWinnerId ?? ''}|${canForce}`,
+    isTableScreen,
+  );
+
   return (
-    <div className="flex w-full flex-1 items-start justify-center p-3 sm:p-5">
-      <div className="w-full max-w-lg space-y-4">
+    <div ref={boxRef} className={`flex w-full flex-1 items-start justify-center p-3 sm:p-5 ${isTableScreen ? 'min-h-0 overflow-y-auto' : ''}`}>
+      <div ref={contentRef} className={isTableScreen ? 'w-full space-y-4' : 'w-full max-w-lg space-y-4'}>
         {/* ------------------------------------------------------------- règle */}
         <div className="rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-950/60 to-slate-900 p-4 text-center shadow-2xl">
           <div className="flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest text-amber-400">

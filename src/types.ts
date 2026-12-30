@@ -87,6 +87,12 @@ export interface Player {
   correctAnswersCount: number;
   totalAnswersCount: number;
   isConnected: boolean;
+  /**
+   * Instant de la dernière coupure, tant que la place attend son retour. Le
+   * serveur s'en sert pour laisser quelques secondes à un rechargement de page
+   * avant de confier le rôle de lecteur à un autre, ou de passer le tour.
+   */
+  disconnectedAt?: number | null;
   /** Bonus gagnés et conservés jusqu'à ce que le joueur décide de les utiliser. */
   bonuses?: PlayerBonuses;
 }
@@ -127,6 +133,12 @@ export interface GameSettings {
   /** Thèmes IA actifs pendant la partie : leurs cartes sortent régulièrement. */
   customThemePackNames?: string[];
   isLocalMode?: boolean; // pass & play on single device
+  /**
+   * Un écran sans joueur, posé au milieu de la table, organise la partie et montre
+   * le plateau ; chacun joue sur son téléphone (`src/server/tableScreen.ts`). Fixé
+   * à la création du salon.
+   */
+  isTabletMode?: boolean;
   isReaderMode?: boolean; // Card Reader Mode: another player reads the card out loud
   enableLiveCamera?: boolean; // Live camera & mic spotlight during question turn
   /** Variante facultative : les cases Surprise donnent des bonus à conserver. */
@@ -192,6 +204,18 @@ export interface GameState {
   boardCategories?: CategoryId[];
   roomCode: string;
   phase: GamePhase;
+  /**
+   * Vrai dans la seule vue envoyée à la tablette du mode tablette. Posé par le
+   * serveur à chaque envoi (`gameStateView.ts`), jamais rangé dans la partie : un
+   * écran qui le déduirait de son identifiant se tromperait le temps d'une
+   * reconnexion, où le téléphone d'un joueur n'est encore dans aucune liste.
+   */
+  isTableScreen?: boolean;
+  /**
+   * Le lecteur de la carte en cours, fixé quand elle est tirée (`turnRoles.ts`).
+   * Absent hors d'une carte : le rôle se déduit alors de l'ordre de la table.
+   */
+  readerId?: string | null;
   settings: GameSettings;
   players: Player[];
   activePlayerIndex: number;
@@ -217,6 +241,11 @@ export interface GameState {
   firstPlayerDraw?: FirstPlayerDraw | null;
   questionsPool: Question[];
   usedQuestionIds: string[];
+  /**
+   * Cartes vues par les appareils de la table lors de parties précédentes, à
+   * servir en dernier (`src/server/seenQuestions.ts`). Réservé au serveur.
+   */
+  seenQuestionIds?: string[];
   customPacks?: { name: string; questions: Question[] }[];
   lastTurnEventMessage?: string | null;
   /** Bonus gagné en arrivant sur la case de ce tour, affiché avec la question. */
@@ -271,6 +300,20 @@ export interface GameState {
   isPaused?: boolean;
   /** Instant de la mise en pause, qui sert à décaler le minuteur à la reprise. */
   pausedAt?: number | null;
+}
+
+/**
+ * Une demande d'entrée soumise à l'organisateur (`src/server/seatRequests.ts`) :
+ * quelqu'un qui reprend une place au prénom, ou qui arrive en cours de partie.
+ */
+export interface SeatRequestView {
+  id: string;
+  kind: 'reclaim' | 'join';
+  name: string;
+  avatarId: string;
+  color: string;
+  /** Camemberts du siège repris, pour que l'organisateur sache ce qu'il rend. */
+  wedgeCount: number;
 }
 
 export interface EmojiReaction {

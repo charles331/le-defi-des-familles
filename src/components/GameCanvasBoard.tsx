@@ -38,6 +38,11 @@ interface GameCanvasBoardProps {
   onSelectTile: (tileId: number) => void;
   /** Dépense un bonus jouable depuis le plateau — aujourd'hui le Grand saut. */
   onUseBonus: (bonusType: BonusType) => void;
+  /**
+   * Écran posé au milieu de la table : le plateau seul, sans commande. Les
+   * bandeaux et la liste des joueurs vivent à côté (`TableScreen.tsx`).
+   */
+  isTableScreen?: boolean;
 }
 
 /**
@@ -298,7 +303,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   currentUserId,
   onRollDice,
   onSelectTile,
-  onUseBonus
+  onUseBonus,
+  isTableScreen = false
 }) => {
   const [isRollingLocally, setIsRollingLocally] = useState(false);
   const [showingResultPause, setShowingResultPause] = useState<number | null>(null);
@@ -332,8 +338,11 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   const effectiveUserId = currentUserId || storedPlayerId;
 
   const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
-  const isMyTurn =
-    activePlayer?.id === effectiveUserId || gameState.settings.isLocalMode || gameState.players.length === 1;
+  // Devant un joueur seul, « un seul joueur » voulait dire « c'est moi » : pas pour
+  // la tablette, qui ne joue jamais.
+  const isMyTurn = !isTableScreen && (
+    activePlayer?.id === effectiveUserId || gameState.settings.isLocalMode === true || gameState.players.length === 1
+  );
   // Le plateau se dérive des catégories que la partie a figées, exactement comme le
   // serveur les dérive de son côté : c'est la condition pour que tous les écrans
   // voient les mêmes cases. Il ne se lisait pas du tout dans les réglages avant —
@@ -443,6 +452,13 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       setIsRollingLocally(false);
       setShowingResultPause(null);
       prevDiceValRef.current = null;
+    } else if (gameState.phase !== 'moving') {
+      // La case peut être choisie avant la fin de la culbute rejouée par un écran
+      // qui vient d'arriver : ses minuteries sont annulées, et le plateau restait
+      // assombri pendant toute la carte. Invisible sur un téléphone, où la carte
+      // recouvre le plateau ; pas sur la tablette.
+      setIsRollingLocally(false);
+      setShowingResultPause(null);
     }
   }, [gameState.phase, gameState.activePlayerIndex]);
 
@@ -560,6 +576,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   // moment du choix de la destination, qui est la question qu'il aide à lire.
   const cameraEnabled =
     autoFocus
+    && !isTableScreen
     && isCompact
     && boardConfig.layout !== 'grid'
     && !(gameState.phase === 'rolling' || isRevealingRoll);
@@ -668,6 +685,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       </p>
 
       {/* ------------------------------------------------------------ status bar */}
+      {!isTableScreen && (
       <header className="z-10 flex w-full items-center justify-between gap-2 px-1">
         <div className="flex min-w-0 items-center gap-2.5">
           <motion.div
@@ -728,6 +746,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           )}
         </div>
       </header>
+      )}
 
       {/* ------------------------------------------------------------- act dock */}
       {/* Au-dessus du plateau, et non en dessous : sur un téléphone, le dé et les
@@ -736,7 +755,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       {/* Le bandeau ne s'affiche plus que s'il a quelque chose à montrer : au
           moment du lancer, tout se passe sur le plateau, et la page est d'autant
           plus courte. */}
-      {(dockMode === 'move' || dockMode === 'question') && (
+      {!isTableScreen && (dockMode === 'move' || dockMode === 'question') && (
       <div className="z-10 flex min-h-[92px] w-full items-center justify-center rounded-3xl border border-slate-800 bg-slate-900/80 p-3 shadow-xl backdrop-blur-sm">
         <AnimatePresence mode="wait" initial={false}>
           {/* Choose a destination */}
@@ -866,7 +885,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       {/* ---------------------------------------------------------- board stage */}
       <div
         ref={boardBoxRef}
-        className="relative z-10 aspect-square w-full max-w-[680px] overflow-hidden rounded-[28px] border border-slate-800/80 bg-slate-950"
+        className={`relative z-10 aspect-square w-full overflow-hidden rounded-[28px] border border-slate-800/80 bg-slate-950 ${isTableScreen ? '' : 'max-w-[680px]'}`}
       >
         <motion.div
           className="absolute inset-0 origin-center"
@@ -1075,7 +1094,14 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               gameState.players.map((player, index) => {
                 const stack = pawnStacks.get(player.currentTileId) || [player.id];
                 const positionInStack = Math.max(0, stack.indexOf(player.id));
-                const fanOffset = stack.length > 1 ? positionInStack - (stack.length - 1) / 2 : 0;
+                // Au-delà de trois, deux rangs de pions réduits : une rangée de six
+                // recouvrait les cases à choisir au premier tour.
+                const isCrowded = stack.length > 3;
+                const firstRow = isCrowded ? Math.ceil(stack.length / 2) : stack.length;
+                const isSecondRow = positionInStack >= firstRow;
+                const rowLength = isSecondRow ? stack.length - firstRow : firstRow;
+                const column = isSecondRow ? positionInStack - firstRow : positionInStack;
+                const fanOffset = column - (rowLength - 1) / 2;
 
                 return (
                   <PlayerPawn3D
@@ -1089,6 +1115,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     diceValue={gameState.diceValue}
                     fanOffset={fanOffset}
                     stackIndex={positionInStack}
+                    crowdedRow={isCrowded ? (isSecondRow ? 1 : 0) : null}
+                    isFaded={gameState.phase === 'moving' && !isRevealingRoll && index !== gameState.activePlayerIndex}
                     reducedMotion={reducedMotion}
                   />
                 );
@@ -1132,7 +1160,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   centre disent le reste. */}
               {!isRollingLocally && !hasRequestedRoll && showingResultPause === null && (
                 <span
-                  className="pointer-events-none absolute inset-x-0 -bottom-1 truncate text-center text-[10px] font-black leading-none text-amber-300"
+                  className="pointer-events-none absolute bottom-0.5 right-2 whitespace-nowrap text-right text-xs font-black leading-none text-amber-300"
                   style={{ textShadow: '0 1px 3px rgba(2, 6, 23, 0.95)' }}
                 >
                   {isMyTurn ? 'Glissez le dé' : activePlayer?.name}
@@ -1151,7 +1179,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
-              className="pointer-events-none absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
+              className="pointer-events-none absolute inset-0 bg-slate-950/45"
               style={{ zIndex: BOARD_LAYER.overlay }}
             />
           )}
@@ -1168,7 +1196,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               style={{ zIndex: BOARD_LAYER.overlay }}
               className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"
             >
-              <div className="flex items-center gap-3 rounded-3xl border border-amber-400/70 bg-slate-950/85 px-5 py-3 shadow-2xl backdrop-blur-md">
+              <div className="flex items-center gap-3 rounded-3xl border border-amber-400/70 bg-slate-950/90 px-5 py-3 shadow-2xl">
                 <Dices className="h-6 w-6 text-amber-400" />
                 <span className="text-sm font-bold text-slate-200">
                   {/* Le flash s'affiche sur tous les appareils : « vous » n'est
@@ -1245,6 +1273,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
         </AnimatePresence>
       </div>
 
+      {!isTableScreen && (
+      <>
       {/* --------------------------------------------------------- players rail */}
       <div className="no-scrollbar z-10 flex w-full snap-x gap-2 overflow-x-auto sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-4">
         {gameState.players.map((player, index) => {
@@ -1333,6 +1363,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           <span className="whitespace-nowrap text-slate-300">Surprise</span>
         </div>
       </div>
+      </>
+      )}
     </section>
   );
 };

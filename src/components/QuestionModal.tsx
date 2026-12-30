@@ -1,22 +1,25 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
 import { ActiveQuestionBonus, BonusType, Question, Player, CategoryId } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { LiveSpotlight } from './LiveSpotlight';
 import { resolveReaderId } from '../server/turnRoles';
-import { BONUS_LOOK, EMPTY_SLOT_COLOR, SURPRISE_WHEEL, jokerCanEarnWedge } from '../server/bonuses';
+import { typeset, typesetExplanation } from '../utils/displayText';
+import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
+import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
 import { Timer, CheckCircle2, XCircle, Sparkles, HelpCircle, ArrowRight, Eye, EyeOff, BookOpen, Gift } from 'lucide-react';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
-/** Durée de la rotation de la roue surprise, la même sur tous les écrans. */
-const WHEEL_SPIN_MS = 3500;
-
 interface QuestionModalProps {
   question: Question;
+  /**
+   * Le lecteur de la carte, tel que le serveur l'a fixé (`cardReaderId`). Absent,
+   * il se déduit de l'ordre de la table.
+   */
+  readerId?: string | null;
   activePlayer: Player;
   timerSeconds: number;
   questionStartTime?: number | null;
@@ -29,6 +32,12 @@ interface QuestionModalProps {
   isMyTurn: boolean;
   isReaderMode?: boolean;
   isLocalMode?: boolean;
+  /** Mode tablette : l'énoncé est déjà lu par toute la table sur l'écran du milieu. */
+  isCardOnTable?: boolean;
+  /** Partie en pause : le serveur décalera le décompte à la reprise, l'écran l'arrête. */
+  isPaused?: boolean;
+  /** Présent pour l'organisateur seul : la carte recouvre l'en-tête, et son bouton. */
+  onResume?: () => void;
   allPlayers?: Player[];
   currentUserId?: string;
   onSubmitAnswer: (optionIndex: number) => void;
@@ -57,7 +66,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   isMyTurn,
   isReaderMode = false,
   isLocalMode = false,
+  isCardOnTable = false,
+  isPaused = false,
+  onResume,
   allPlayers = [],
+  readerId: pinnedReaderId,
   currentUserId,
   onSubmitAnswer,
   onUseBonus,
@@ -84,8 +97,6 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // Boîte mystère : le bonus gagné se dévoile en lançant une roue. Le serveur a
   // déjà décidé du résultat *et* du quartier ; la roue ne fait que le révéler
   // avec du panache, sur tous les écrans à la fois.
-  const [wheelSettled, setWheelSettled] = useState(false);
-  const [wheelSpinMs, setWheelSpinMs] = useState(0);
   const [wheelDismissed, setWheelDismissed] = useState(false);
   // L'inventaire des bonus vit dans un popup ouvert par un bouton en bas de
   // carte, au lieu d'occuper en permanence l'espace de la question.
@@ -101,10 +112,18 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const isIActivePlayer = !localReaderReady && (isMyTurn || (currentUserId ? activePlayer.id === currentUserId : false) || activePlayer.id.startsWith('local_'));
 
   // The reader is the player seated just *before* the one being questioned, so
-  // the card is handed over in table order. `resolveReaderId` is the same helper
-  // the server uses to decide who receives the solution.
+  // the card is handed over in table order. The server pins them when the card
+  // is drawn (`cardReaderId`) and that is who receives the solution; the local
+  // fallback only serves states that predate the field.
   const activeIndex = allPlayers.findIndex(p => p.id === activePlayer.id);
-  const readerId = activeIndex >= 0 ? resolveReaderId(allPlayers, activeIndex) : null;
+  const readerId = pinnedReaderId !== undefined
+    ? pinnedReaderId
+    : activeIndex >= 0 ? resolveReaderId(allPlayers, activeIndex) : null;
+  // Le lecteur vient de perdre la connexion : la table l'attend quelques
+  // secondes avant que le rôle ne passe au joueur suivant.
+  const isReaderAway = Boolean(
+    readerId && allPlayers.find(p => p.id === readerId)?.isConnected === false,
+  );
   const readerPlayer = allPlayers.find(p => p.id === readerId) ?? activePlayer;
 
   // Determine if current client is the designated Reader (MUST be a non-active player when Reader Mode is ENABLED).
@@ -135,7 +154,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // par un choix à l'aveugle. Les cartes ouvertes avaient déjà leur filet (« passer
   // la question »), les QCM et les Vrai/Faux n'en avaient aucun. Faute de lecteur,
   // la carte s'affiche donc normalement, comme hors mode lecteur.
-  const isCardMasked = Boolean(isReaderMode && isIActivePlayer && !lastAnswerResult && readerId !== null);
+  //
+  // Devant la tablette non plus : l'énoncé s'affiche au milieu de la table, et le
+  // cacher sur le seul téléphone de celui qui répond n'aurait aucun sens.
+  const isCardMasked = Boolean(isReaderMode && !isCardOnTable && isIActivePlayer && !lastAnswerResult && readerId !== null);
   const isAnswered = lastAnswerResult !== null;
   // Case Surprise : tant que la roue n'est pas terminée, le serveur laisse
   // `questionStartTime` à null. Le minuteur reste alors gelé sur toute la table
@@ -203,7 +225,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
 
   // Countdown timer effect
   useEffect(() => {
-    if (effectiveTimerSeconds <= 0 || lastAnswerResult || (isReaderMode && isLocalMode && !localReaderReady) || surpriseTimerPending) return;
+    if (isPaused || effectiveTimerSeconds <= 0 || lastAnswerResult || (isReaderMode && isLocalMode && !localReaderReady) || surpriseTimerPending) return;
 
     const interval = setInterval(() => {
       let remaining = effectiveTimerSeconds;
@@ -238,7 +260,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     isReaderMode,
     isLocalMode,
     localReaderReady,
-    surpriseTimerPending
+    surpriseTimerPending,
+    isPaused
   ]);
 
   const handleOptionClick = (idx: number) => {
@@ -266,8 +289,6 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     setSelectedIdx(null);
     setIsSolutionHeld(false);
     setHasRevealedOnce(false);
-    setWheelSettled(false);
-    setWheelSpinMs(0);
     setWheelDismissed(false);
     setBonusPickerOpen(false);
   }, [question.id]);
@@ -308,52 +329,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const jokerUsable = jokerCount > 0 && jokerCanEarn;
   const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable;
 
-  // La roue tourne cinq tours puis s'arrête sur le quartier décidé par le serveur
-  // (bonus ou case vide). Rien n'est tiré ici : c'est la condition pour qu'elle
-  // s'arrête au même endroit sur tous les écrans — le client tirait son propre
-  // quartier, et deux quartiers portent le même 50/50.
-  const wheelStartedAt = surpriseWheel?.startedAt ?? null;
-  const wheelSpinning = wheelStartedAt !== null && !wheelSettled;
-  // La roue ne bouge qu'une fois sa durée connue. L'angle vient de la propriété,
-  // la durée d'un effet : au premier rendu qui suit le lancer, l'angle était déjà
-  // celui de l'arrivée alors que la durée valait encore zéro — la roue sautait sur
-  // son quartier sans tourner. Elle reste donc à zéro un rendu de plus.
-  const wheelLanding = 360 * 5 - ((surpriseWheel?.slot ?? 0) * 60 + 30);
-  const wheelAngle = wheelStartedAt !== null && (wheelSpinMs > 0 || wheelSettled)
-    ? wheelLanding
-    : 0;
-
-  // L'arrivée de l'instant du lancer déclenche la même roue partout.
-  //
-  // `startedAt` sert de **signal**, pas de chronomètre : la durée part de l'instant
-  // où l'écran reçoit le lancer, et non d'une comparaison avec l'horloge du
-  // serveur. Un premier jet retranchait le temps écoulé, ce qui avait l'air plus
-  // juste et ne l'était pas : un téléphone dont l'horloge avance de quatre
-  // secondes calculait une roue déjà terminée et sautait toute l'animation. Le prix
-  // de ce choix est qu'un écran qui revient en pleine roue la rejoue en entier —
-  // il verra ce qu'il a manqué, et il s'arrête sur le même quartier.
-  useEffect(() => {
-    if (wheelStartedAt === null) {
-      setWheelSettled(false);
-      setWheelSpinMs(0);
-      return;
-    }
-    setWheelSpinMs(WHEEL_SPIN_MS);
-    setWheelSettled(false);
-    soundManager.playClick();
-    const timer = window.setTimeout(() => {
-      setWheelSettled(true);
-      if (bonusAwardedThisTurn) soundManager.playCorrect(); else soundManager.playWrong();
-    }, WHEEL_SPIN_MS);
-    return () => window.clearTimeout(timer);
-  }, [wheelStartedAt]);
-
-  const wheelBackground = `conic-gradient(${SURPRISE_WHEEL
-    .map((slot, i) => {
-      const color = slot ? BONUS_LOOK[slot].color : EMPTY_SLOT_COLOR;
-      return `${color} ${i * 60}deg ${(i + 1) * 60}deg`;
-    })
-    .join(', ')})`;
+  const wheelSpin = useSurpriseWheel(surpriseWheel, bonusAwardedThisTurn);
   // La roue est un rituel d'avant-question : jamais après la réponse. Sans le
   // garde `!isAnswered`, elle réapparaissait en phase « evaluating », car cette
   // phase remonte un nouveau modal (état local réinitialisé) alors que
@@ -421,17 +397,37 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           the action bar stay put while only the question area scrolls, so the
           options and the validate button are always reachable — the card used to
           overflow a 667 px iPhone with no way to scroll to its bottom. */}
-      <div className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-4 sm:border-slate-200 sm:shadow-2xl dark:sm:border-slate-800">
+      <div role="dialog" aria-modal="true" aria-label={`Question pour ${activePlayer.name}`} className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-4 sm:border-slate-200 sm:shadow-2xl dark:sm:border-slate-800">
 
-        {/* Category Header */}
+        {/* La carte recouvre le bandeau de pause : sans rappel ici, on validait une
+            réponse que le serveur ignorait, sans savoir pourquoi. */}
+        {isPaused && (
+          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-slate-950/90 p-6 text-center text-white">
+            <p className="text-2xl font-black">⏸️ Partie en pause</p>
+            {onResume ? (
+              <button
+                type="button"
+                onClick={() => { soundManager.playClick(); onResume(); }}
+                className="tap-target rounded-2xl bg-emerald-700 px-6 py-3 text-base font-black text-white hover:bg-emerald-600"
+              >
+                Reprendre la partie
+              </button>
+            ) : (
+              <p className="text-sm font-semibold text-slate-300">L’organisateur la reprendra. Le chrono est arrêté.</p>
+            )}
+          </div>
+        )}
+
+        {/* Category Header — encre foncée : le blanc tombait à 1,92:1 sur le jaune
+            d'Histoire et sous 3:1 sur trois autres couleurs. */}
         <div
-          className="flex shrink-0 items-center justify-between gap-2 px-3 py-2 text-white max-sm:pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-3"
+          className="flex shrink-0 items-center justify-between gap-2 px-3 py-2 text-slate-950 max-sm:pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-3"
           style={{ backgroundColor: category.color }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 text-xl">💡</span>
             <div className="min-w-0">
-              <p className="truncate text-[10px] font-black uppercase tracking-widest text-white/80">
+              <p className="truncate text-[11px] font-black uppercase tracking-widest">
                 {category.name}
                 {isReaderMode && ' · Mode lecteur'}
               </p>
@@ -443,7 +439,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
 
           {/* Timer Countdown Badge */}
           {showTimer && (
-            <div className={`flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2.5 py-1 text-sm font-black ${timeLeft <= 5 ? 'text-red-200' : 'text-white'}`}>
+            <div className={`flex shrink-0 items-center gap-1 rounded-full bg-slate-950/85 px-2.5 py-1 text-sm font-black ${timeLeft <= 5 ? 'text-red-300' : 'text-white'}`}>
               <Timer className="h-3.5 w-3.5" />
               <span>{timeLeft}s</span>
             </div>
@@ -456,9 +452,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         {/* Progress Timer Line */}
         {showTimer && (
           <div className="h-1 w-full shrink-0 bg-slate-200 dark:bg-slate-800">
+            {/* `transform` et non `width` : la largeur animée refaisait la mise en page
+                soixante fois par seconde, pendant toute la carte. */}
             <div
-              className={`h-full transition-all duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
-              style={{ width: `${timerPercent}%` }}
+              className={`h-full w-full origin-left transition-transform duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
+              style={{ transform: `scaleX(${timerPercent / 100})` }}
             />
           </div>
         )}
@@ -472,7 +470,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         {isReaderMode && readerId !== null && !isAnswered && (
           <div className="flex shrink-0 items-center gap-1.5 border-b border-amber-500/30 bg-amber-500/15 px-3 py-1.5 text-[11px] font-bold leading-snug text-amber-900 dark:text-amber-200">
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-            {isIActivePlayer ? (
+            {isReaderAway ? (
+              <span className="min-w-0">
+                <strong>{readerPlayer.name}</strong> a perdu la connexion. On l’attend quelques secondes, puis un autre joueur lira la carte.
+              </span>
+            ) : isIActivePlayer ? (
               <span className="min-w-0">
                 <strong>{readerPlayer.name}</strong> vous lit la carte à voix haute.
               </span>
@@ -512,7 +514,15 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             </div>
           ) : (
             <p className="text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-lg">
-              {question.question}
+              {typeset(question.question)}
+            </p>
+          )}
+
+          {/* La consigne vivait dans l'encadré « Carte masquée », qui n'existe pas
+              devant la tablette : celui qui répond n'avait plus rien à faire. */}
+          {isOpenFormat && !isAnswered && isIActivePlayer && !isCardMasked && !canJudgeOpen && readerId !== null && (
+            <p className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 p-3 text-base font-bold leading-snug text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+              🗣️ Répondez à voix haute. {readerPlayer.name} validera votre réponse.
             </p>
           )}
 
@@ -614,20 +624,20 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               {hasRevealedOnce && (
                 <>
                   <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    {activePlayer.name} avait-il bon ?
+                    La réponse de {activePlayer.name} était-elle bonne ?
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => { soundManager.playClick(); onSubmitAnswer(0); }}
-                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2.5 text-sm font-black text-white hover:bg-emerald-400"
+                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 py-2.5 text-sm font-black text-white hover:bg-emerald-600"
                     >
                       <CheckCircle2 className="h-4 w-4" /> Réussi
                     </button>
                     <button
                       type="button"
                       onClick={() => { soundManager.playClick(); onSubmitAnswer(-1); }}
-                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-red-500 py-2.5 text-sm font-black text-white hover:bg-red-400"
+                      className="tap-target flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-sm font-black text-white hover:bg-red-500"
                     >
                       <XCircle className="h-4 w-4" /> Raté
                     </button>
@@ -638,8 +648,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           )}
 
           {/* Filet de sécurité : une carte ouverte se juge par un lecteur, qui
-              seul reçoit la réponse. `resolveReaderId` bascule déjà le rôle vers
-              le joueur connecté suivant si le lecteur se déconnecte. Mais s'il
+              seul reçoit la réponse. Le serveur passe le rôle au joueur connecté
+              suivant si le lecteur ne revient pas à temps (`absentPlayers.ts`). Mais s'il
               ne reste plus aucun autre joueur connecté, personne ne peut valider
               et, sans minuteur, la carte se bloquerait. Le joueur actif peut
               alors la passer (comptée manquée) au lieu de rester coincé. */}
@@ -688,9 +698,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
 
               if (isAnswered) {
                 if (isCorrect) {
-                  btnStyle = 'bg-emerald-500 text-white border-emerald-600 font-black shadow-lg';
+                  btnStyle = 'bg-emerald-700 text-white border-emerald-500 font-black shadow-lg';
                 } else if (isChosen) {
-                  btnStyle = 'bg-red-500 text-white border-red-600 font-bold';
+                  btnStyle = 'bg-red-600 text-white border-red-500 font-bold';
                 } else {
                   btnStyle = 'bg-slate-100 dark:bg-slate-800/40 text-slate-400 border-slate-200 dark:border-slate-800 opacity-50';
                 }
@@ -728,7 +738,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <span className="min-w-0 flex-1 font-semibold leading-snug">
                     {isEliminated
                       ? `Réponse ${LETTERS[idx]} éliminée`
-                      : isCardMasked && !isAnswered && isMcqFormat ? `Option ${LETTERS[idx]}` : opt}
+                      : isCardMasked && !isAnswered && isMcqFormat ? `Option ${LETTERS[idx]}` : typeset(opt)}
                   </span>
 
                   {isAnswered && isCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />}
@@ -743,6 +753,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {/* Explanation & Result Banner */}
           {lastAnswerResult && (
             <div className="space-y-2.5 border-t border-slate-200 pt-3 animate-fadeIn dark:border-slate-800">
+              {/* Le verdict en toutes lettres : après une carte ouverte, rien ne disait
+                  aux autres si la réponse avait été acceptée. */}
+              <p className={`text-lg font-black ${
+                lastAnswerResult.isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'
+              }`}>
+                {lastAnswerResult.isCorrect ? '✅ Bonne réponse !' : '❌ Raté !'}
+              </p>
+
               {/* Earned Wedge Celebration Banner */}
               {lastAnswerResult.earnedWedge && (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 p-2.5 text-xs font-black text-slate-950 shadow-lg">
@@ -762,7 +780,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-400">
                     <HelpCircle className="h-3.5 w-3.5 text-amber-500" /> Le saviez-vous ?
                   </div>
-                  <p className="font-medium leading-relaxed">{question.explanation}</p>
+                  <p className="text-sm font-medium leading-relaxed">{typesetExplanation(question.explanation)}</p>
                 </div>
               )}
             </div>
@@ -826,7 +844,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   className="tap-target w-full rounded-2xl bg-amber-500 py-3 text-sm font-black text-slate-950 shadow-lg transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {selectedIdx === null
-                    ? 'Choisissez une réponse'
+                    ? isMyTurn ? 'Choisissez une réponse' : `Touchez la réponse de ${activePlayer.name}`
                     : isMcqFormat
                       ? `Valider la réponse ${LETTERS[selectedIdx]}`
                       : `Valider : ${question.options[selectedIdx]}`}
@@ -856,35 +874,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               <p className="-mt-1.5 text-center text-xs font-bold text-slate-600 dark:text-slate-300">
                 {isMyTurn ? 'C’est votre roue' : `La roue de ${activePlayer.name}`}
               </p>
-              <div className="relative h-44 w-44">
-                <div className="absolute left-1/2 top-[-2px] z-10 h-0 w-0 -translate-x-1/2 border-x-8 border-t-[14px] border-x-transparent border-t-slate-900 dark:border-t-white" />
-                {/* La rotation est confiée à Motion, et non à une transition CSS.
-                    Une transition ne démarre que si sa durée existait *avant* le
-                    changement de valeur : React posait les deux dans le même
-                    rendu, la roue sautait donc directement à son quartier, sans
-                    tourner. Mesuré au banc — 150° dès la cinquantième
-                    milliseconde, immobile ensuite. */}
-                <motion.div
-                  className="h-full w-full rounded-full border-4 border-white shadow-lg dark:border-slate-700"
-                  style={{ background: wheelBackground }}
-                  animate={{ rotate: wheelAngle }}
-                  transition={wheelSpinMs > 0
-                    ? { duration: wheelSpinMs / 1000, ease: [0.17, 0.67, 0.12, 0.99] }
-                    : { duration: 0 }}
-                >
-                  {SURPRISE_WHEEL.map((slot, i) => (
-                    <span
-                      key={i}
-                      className="absolute left-1/2 top-1/2 text-xl"
-                      style={{ transform: `translate(-50%, -50%) rotate(${i * 60 + 30}deg) translateY(-58px) rotate(-${i * 60 + 30}deg)` }}
-                    >
-                      {slot ? BONUS_LOOK[slot].emoji : ''}
-                    </span>
-                  ))}
-                </motion.div>
-                <div className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-200 bg-white shadow dark:border-slate-600 dark:bg-slate-800" />
-              </div>
-              {wheelSettled ? (
+              <SurpriseWheelDisc spin={wheelSpin} />
+              {wheelSpin.settled ? (
                 <>
                   <p className="text-center text-base font-black text-slate-900 dark:text-white">
                     {bonusAwardedThisTurn
@@ -913,20 +904,20 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               ) : isMyTurn ? (
                 <button
                   type="button"
-                  disabled={wheelSpinning}
+                  disabled={wheelSpin.spinning}
                   onClick={() => {
-                    if (wheelSpinning) return;
+                    if (wheelSpin.spinning) return;
                     // On n'envoie qu'un geste : le serveur retient l'instant du
                     // lancer, et le quartier était décidé sur la case Surprise.
                     onSpinSurpriseWheel?.();
                   }}
                   className="tap-target w-full rounded-xl bg-pink-500 py-2.5 text-sm font-black text-white hover:bg-pink-400 disabled:opacity-60"
                 >
-                  {wheelSpinning ? 'La roue tourne…' : 'Lancer la roue 🎡'}
+                  {wheelSpin.spinning ? 'La roue tourne…' : 'Lancer la roue 🎡'}
                 </button>
               ) : (
                 <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">
-                  {wheelSpinning
+                  {wheelSpin.spinning
                     ? 'La roue tourne…'
                     : `${activePlayer.name} va lancer la roue…`}
                 </p>

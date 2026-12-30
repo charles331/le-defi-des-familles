@@ -1,5 +1,6 @@
 import { GameState, Question } from '../types';
-import { isCardReadAloud, resolveReaderId } from './turnRoles';
+import { isTableScreenSocket } from './tableScreen';
+import { cardReaderId, isCardReadAloud } from './turnRoles';
 
 export interface PublicQuestion extends Omit<Question, 'correctAnswerIndex' | 'explanation' | 'answer'> {
   correctAnswerIndex?: number;
@@ -9,17 +10,22 @@ export interface PublicQuestion extends Omit<Question, 'correctAnswerIndex' | 'e
 
 export interface PublicGameState extends Omit<
   GameState,
-  'currentQuestion' | 'questionsPool' | 'usedQuestionIds' | 'customPacks'
+  'currentQuestion' | 'questionsPool' | 'usedQuestionIds' | 'seenQuestionIds' | 'customPacks'
 > {
   currentQuestion: PublicQuestion | null;
   customPacks?: Array<{ name: string; questionCount: number }>;
 }
 
-function isDesignatedReader(state: GameState, socketId: string, hostSocketId: string): boolean {
+/**
+ * Le lecteur désigné : celui qui reçoit la solution, et donc le seul qui puisse
+ * juger une carte ouverte (`answerRules.ts`). En pass & play, c'est l'appareil
+ * de l'organisateur.
+ */
+export function isDesignatedReader(state: GameState, socketId: string, hostSocketId: string): boolean {
   if (!isCardReadAloud(state.settings) || state.players.length === 0) return false;
   if (state.settings.isLocalMode) return socketId === hostSocketId;
 
-  return resolveReaderId(state.players, state.activePlayerIndex) === socketId;
+  return cardReaderId(state) === socketId;
 }
 
 /**
@@ -36,6 +42,7 @@ export function createGameStateView(
   const {
     questionsPool: _questionsPool,
     usedQuestionIds: _usedQuestionIds,
+    seenQuestionIds: _seenQuestionIds,
     customPacks,
     currentQuestion,
     ...publicState
@@ -54,6 +61,7 @@ export function createGameStateView(
 
   return {
     ...publicState,
+    isTableScreen: isTableScreenSocket(state.settings, socketId, hostSocketId) || undefined,
     currentQuestion: publicQuestion,
     customPacks: customPacks?.map(pack => ({
       name: pack.name,

@@ -1,0 +1,311 @@
+import React, { useEffect, useState } from 'react';
+import { CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
+import { GameState } from '../types';
+import { AVATARS } from '../data/avatars';
+import { CATEGORIES } from '../data/categories';
+import { resolveBoardCategories } from '../data/boards';
+import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
+import { cardReaderId, isCardReadAloud } from '../server/turnRoles';
+import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
+import { typeset, typesetExplanation } from '../utils/displayText';
+import { useFitZoom } from '../utils/useFitZoom';
+import { GameCanvasBoard } from './GameCanvasBoard';
+import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
+
+interface TableScreenProps {
+  gameState: GameState;
+  /** La carte attend que le pion ait fini sa marche, comme sur les téléphones. */
+  isCardVisible: boolean;
+}
+
+const LETTERS = ['A', 'B', 'C', 'D'];
+const noop = () => {};
+
+/** Secondes restantes, ou `null` quand aucun décompte ne court. */
+function useRemainingSeconds(gameState: GameState): number | null {
+  const [now, setNow] = useState(() => Date.now());
+  const duration = resolveQuestionTimerSeconds(gameState.settings.timerSeconds);
+  const startedAt = gameState.phase === 'question' ? gameState.questionStartTime : null;
+  const running = duration > 0 && typeof startedAt === 'number';
+
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const ticker = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(ticker);
+  }, [running, startedAt]);
+
+  if (!running) return null;
+  // En pause, le décompte se fige : le serveur décalera le départ à la reprise.
+  const reference = gameState.isPaused && gameState.pausedAt ? gameState.pausedAt : now;
+  return Math.max(0, Math.min(duration, Math.ceil(duration - (reference - startedAt) / 1000)));
+}
+
+/**
+ * L'écran posé au milieu de la table (mode tablette).
+ *
+ * Il ne se touche pas : il montre. Contrairement aux téléphones, où la carte
+ * recouvre tout, le plateau y reste visible en permanence — c'est sa raison
+ * d'être — et la carte se lit à côté.
+ *
+ * La solution ne s'y affiche qu'une fois la réponse donnée. Ce n'est pas une
+ * précaution d'affichage : le serveur ne la lui envoie pas avant
+ * (`gameStateView.ts`).
+ */
+export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisible }) => {
+  const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
+  const remaining = useRemainingSeconds(gameState);
+  const wheelSpin = useSurpriseWheel(gameState.surpriseWheel, gameState.bonusAwardedThisTurn);
+  const boardCategories = resolveBoardCategories(gameState.boardCategories);
+
+  const question = gameState.currentQuestion;
+  const isEvaluating = gameState.phase === 'evaluating';
+  const showCard = Boolean(question) && (isEvaluating || (gameState.phase === 'question' && isCardVisible));
+  const showWheel = showCard && !isEvaluating
+    && gameState.settings.enableBonuses === true
+    && gameState.surpriseSpinThisTurn === true
+    && (gameState.questionStartTime ?? null) === null;
+  const recap = gameState.lastQuestionRecap;
+  // Le serveur crédite le bonus dès l'arrivée sur la case Surprise. L'afficher
+  // aussitôt dans les scores annoncerait le lot avant que la roue ait tourné.
+  const secretBonus = gameState.surpriseSpinThisTurn === true
+    && (gameState.questionStartTime ?? null) === null
+    && !wheelSpin.settled
+    ? gameState.bonusAwardedThisTurn
+    : null;
+  const { boxRef, contentRef } = useFitZoom([
+    gameState.phase, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
+    gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
+    ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}`),
+  ].join('|'));
+
+  // À côté d'une carte, une grande table cède la place : le prénom d'abord, la
+  // couleur du pion en pastille.
+  const isCompact = showCard && gameState.players.length > 4;
+
+  if (!activePlayer) return null;
+
+  return (
+    <main className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 p-3 landscape:flex-row landscape:items-stretch landscape:justify-center">
+      <div className="w-[min(calc(100vw-1.5rem),50dvh)] shrink-0 self-center landscape:w-[min(calc(100dvh-6rem),56vw)]">
+        <GameCanvasBoard
+          gameState={gameState}
+          currentUserId=""
+          onRollDice={noop}
+          onSelectTile={noop}
+          onUseBonus={noop}
+          isTableScreen
+        />
+      </div>
+
+      <div ref={boxRef} className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto landscape:max-w-2xl">
+      <div ref={contentRef} className="flex flex-col gap-3">
+        {showWheel ? (
+          <section className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-pink-500/40 bg-slate-900 p-5 text-center">
+            <p className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-pink-300">
+              <Gift className="h-5 w-5" /> La roue de {activePlayer.name}
+            </p>
+            <SurpriseWheelDisc spin={wheelSpin} size={240} pointerColor="#FFFFFF" />
+            <p className="text-xl font-black text-white">
+              {wheelSpin.settled
+                ? gameState.bonusAwardedThisTurn
+                  ? `🎉 ${BONUS_LOOK[gameState.bonusAwardedThisTurn].label} gagné !`
+                  : '😅 Case vide — pas de bonus cette fois.'
+                : wheelSpin.spinning
+                  ? 'La roue tourne…'
+                  : `${activePlayer.name}, lancez la roue sur votre téléphone`}
+            </p>
+          </section>
+        ) : showCard && question ? (
+          <TableCard gameState={gameState} remaining={remaining} />
+        ) : (
+          <section className="space-y-3 rounded-3xl border border-slate-800 bg-slate-900 p-5">
+            <div className="flex items-center gap-4">
+              <span
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl border-2 border-amber-400 text-4xl"
+                style={{ backgroundColor: activePlayer.color }}
+              >
+                {AVATARS.find(a => a.id === activePlayer.avatarId)?.emoji || '🦁'}
+              </span>
+              <div className="min-w-0">
+                <h2 className="truncate text-3xl font-black text-white">{activePlayer.name}</h2>
+                <p className="text-base font-bold text-amber-300">
+                  {!activePlayer.isConnected
+                    ? 'a perdu la connexion, on l’attend…'
+                    : gameState.phase === 'rolling'
+                      ? 'lance le dé sur son téléphone'
+                      : gameState.phase === 'moving'
+                        ? gameState.bigLeapThisTurn
+                          ? '🦘 Grand saut ! choisit sa case sur son téléphone'
+                          : 'choisit sa case sur son téléphone'
+                        : 'avance…'}
+                </p>
+              </div>
+            </div>
+            {recap && (
+              <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+                <p className="text-sm font-semibold text-slate-400">
+                  {recap.isCorrect ? '✅' : '❌'} {recap.playerName} · {typeset(recap.question)}
+                </p>
+                <p className="mt-1 text-xl font-black text-emerald-300">{recap.answer}</p>
+                {recap.explanation && (
+                  <p className="mt-2 text-base font-medium leading-relaxed text-slate-300">{typesetExplanation(recap.explanation)}</p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        <ul className={`grid gap-2 ${isCompact ? 'grid-cols-3' : showCard ? 'grid-cols-2' : 'grid-cols-2 landscape:grid-cols-1'}`}>
+          {gameState.players.map((player, index) => {
+            const bonuses = (gameState.settings.enableBonuses ? BONUS_ROSTER : [])
+              .map(type => ({
+                type,
+                count: (player.bonuses?.[type] ?? 0)
+                  - (type === secretBonus && player.id === activePlayer.id ? 1 : 0),
+              }))
+              .filter(({ count }) => count > 0);
+            return (
+              <li
+                key={player.id}
+                className={`flex items-center justify-between gap-2 rounded-2xl border p-2.5 ${
+                  index === gameState.activePlayerIndex
+                    ? 'border-amber-500 bg-slate-800'
+                    : 'border-slate-800 bg-slate-900/70'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`flex shrink-0 items-center justify-center rounded-full ${isCompact ? 'h-3 w-3' : 'h-10 w-10 text-xl'}`}
+                    style={{ backgroundColor: player.color }}
+                  >
+                    {!isCompact && (AVATARS.find(a => a.id === player.avatarId)?.emoji || '🦁')}
+                  </span>
+                  <div className="min-w-0">
+                    <p className={`flex items-center gap-1.5 font-bold text-slate-100 ${isCompact ? 'text-sm' : 'text-base'}`}>
+                      <span className="truncate">{player.name}</span>
+                      {!player.isConnected && <WifiOff className="h-3.5 w-3.5 shrink-0 text-red-400" />}
+                    </p>
+                    <p className="text-sm font-semibold text-slate-400">
+                      {player.wedges.length}/{gameState.settings.wedgesToWin || 6}
+                      {bonuses.map(({ type, count }) => ` · ${BONUS_LOOK[type].emoji} ${count}`)}
+                    </p>
+                  </div>
+                </div>
+                <PlayerWedgeBadge wedges={player.wedges} size={isCompact ? 26 : showCard ? 34 : 44} categories={boardCategories} />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      </div>
+    </main>
+  );
+};
+
+/** La carte lue par toute la table : l'énoncé et les choix, jamais la solution avant la réponse. */
+const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = ({ gameState, remaining }) => {
+  const question = gameState.currentQuestion!;
+  const activePlayer = gameState.players[gameState.activePlayerIndex];
+  const category = CATEGORIES[question.categoryId] || CATEGORIES.histoire;
+  const format = question.format ?? 'mcq';
+  const result = gameState.phase === 'evaluating' ? gameState.lastAnswerResult : null;
+  const hidden = gameState.activeQuestionBonus?.type === 'fifty_fifty'
+    ? gameState.activeQuestionBonus.hiddenOptionIndexes
+    : [];
+  const reader = isCardReadAloud(gameState.settings)
+    ? gameState.players.find(player => player.id === cardReaderId(gameState))
+    : undefined;
+
+  return (
+    <section className="overflow-hidden rounded-3xl border border-slate-700 bg-slate-900">
+      <div
+        className="flex items-center justify-between gap-3 px-5 py-3 text-slate-950"
+        style={{ backgroundColor: category.color }}
+      >
+        <div className="min-w-0">
+          <p className="truncate text-xs font-black uppercase tracking-widest">{category.name}</p>
+          <h2 className="truncate text-xl font-black">Question pour {activePlayer?.name}</h2>
+        </div>
+        {remaining !== null && (
+          <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xl font-black text-white ${
+            remaining <= 5 ? 'bg-red-700' : 'bg-slate-950/85'
+          }`}>
+            <Timer className="h-5 w-5" /> {remaining}s
+          </span>
+        )}
+      </div>
+
+      <div className="space-y-4 p-5">
+        {reader && !result && (
+          <p className="text-sm font-bold text-amber-300">
+            {reader.isConnected
+              ? `📖 ${reader.name} lit la carte à voix haute`
+              : `📵 ${reader.name} a perdu la connexion : un autre joueur lira la carte s’il ne revient pas`}
+          </p>
+        )}
+        <p className="text-2xl font-black leading-snug text-white">{typeset(question.question)}</p>
+
+        {format !== 'open' ? (
+          <ul className="grid gap-2.5 portrait:grid-cols-2">
+            {question.options.map((option, index) => {
+              if (hidden.includes(index) && !result) return null;
+              const isSolution = result !== null && index === question.correctAnswerIndex;
+              const isMistake = result !== null && !isSolution && index === result.selectedOption;
+              return (
+                <li
+                  key={index}
+                  className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3 text-lg font-bold ${
+                    isSolution
+                      ? 'border-emerald-400 bg-emerald-700 text-white'
+                      : isMistake
+                        ? 'border-red-400 bg-red-600 text-white'
+                        : result
+                          ? 'border-slate-800 text-slate-500'
+                          : 'border-slate-700 bg-slate-800 text-slate-100'
+                  }`}
+                >
+                  {format === 'mcq' && (
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/25 text-base font-black">
+                      {LETTERS[index]}
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">{typeset(option)}</span>
+                  {isSolution && <CheckCircle2 className="h-6 w-6 shrink-0" />}
+                  {isMistake && <XCircle className="h-6 w-6 shrink-0" />}
+                </li>
+              );
+            })}
+          </ul>
+        ) : result ? (
+          <p className="rounded-2xl bg-emerald-700 px-4 py-3 text-xl font-black text-white">{question.answer}</p>
+        ) : (
+          <p className="rounded-2xl border-2 border-dashed border-slate-700 px-4 py-3 text-base font-bold text-slate-300">
+            Question ouverte : {activePlayer?.name} répond de vive voix.
+          </p>
+        )}
+
+        {result && (
+          <>
+            <p className={`text-xl font-black ${result.isCorrect ? 'text-emerald-300' : 'text-red-300'}`}>
+              {result.isCorrect ? 'Bonne réponse !' : 'Raté !'}
+              {result.earnedWedge && ` 🍰 Camembert ${CATEGORIES[result.earnedWedge].name} gagné !`}
+            </p>
+            {question.explanation && (
+              <div className="rounded-2xl border border-amber-800/60 bg-amber-950/40 p-4">
+                <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-400">
+                  <HelpCircle className="h-4 w-4" /> Le saviez-vous ?
+                </p>
+                <p className="mt-1 text-base font-medium leading-relaxed text-slate-200">{typesetExplanation(question.explanation)}</p>
+              </div>
+            )}
+            <p className="text-sm font-bold text-amber-300">
+              {activePlayer?.name}{reader && reader.id !== activePlayer?.id ? ` ou ${reader.name}` : ''} passe à la suite sur son téléphone
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};

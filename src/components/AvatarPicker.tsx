@@ -5,6 +5,7 @@ import {
   Crown, GraduationCap, Sparkles, Bot, Wand2, Rocket, Utensils, Star, Zap, 
   Smile, Shield, Flame, Compass, Heart, Search, Check 
 } from 'lucide-react';
+import { DifficultyChoice } from './DifficultyChoice';
 import { soundManager } from '../utils/sound';
 
 interface AvatarPickerProps {
@@ -15,6 +16,8 @@ interface AvatarPickerProps {
   onUpdate: (data: { name?: string; avatarId?: string; color?: string; difficulty?: DifficultyLevel }) => void;
   /** Masque le champ prénom quand il est déjà affiché ailleurs (écran d'accueil). */
   showName?: boolean;
+  /** Masque le niveau quand il est déjà affiché ailleurs (écran d'accueil). */
+  showDifficulty?: boolean;
   /** Retire le cadre propre du bloc pour l'imbriquer dans un panneau existant. */
   embedded?: boolean;
 }
@@ -31,6 +34,7 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
   difficulty,
   onUpdate,
   showName = true,
+  showDifficulty = true,
   embedded = false
 }) => {
   const currentAvatar = AVATARS.find(a => a.id === avatarId) || AVATARS[0];
@@ -146,12 +150,14 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
               <button
                 key={col.value}
                 type="button"
+                aria-label={col.name}
+                aria-pressed={isSelected}
                 onClick={() => {
                   soundManager.playClick();
                   onUpdate({ color: col.value });
                 }}
                 style={{ backgroundColor: col.value }}
-                className={`w-9 h-9 rounded-full flex items-center justify-center shadow-md transition-all ${
+                className={`w-11 h-11 rounded-full flex items-center justify-center shadow-md transition-all ${
                   isSelected ? 'ring-4 ring-offset-2 ring-slate-800 dark:ring-white scale-110' : 'hover:scale-105 opacity-80 hover:opacity-100'
                 }`}
               >
@@ -162,41 +168,9 @@ export const AvatarPicker: React.FC<AvatarPickerProps> = ({
         </div>
       </div>
 
-      {/* Difficulty Adaptation */}
-      <div>
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-          Niveau de Difficulté des Questions
-        </label>
-        <div className="grid grid-cols-3 gap-2">
-          {(['enfant', 'ado', 'adulte'] as DifficultyLevel[]).map((lvl) => {
-            const isSelected = difficulty === lvl;
-            const labels: Record<DifficultyLevel, { title: string; sub: string }> = {
-              enfant: { title: '🎈 Enfant', sub: '6 - 10 ans' },
-              ado: { title: '🚀 Ado', sub: '11 - 15 ans' },
-              adulte: { title: '🏆 Adulte', sub: '16 ans et +' }
-            };
-
-            return (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => {
-                  soundManager.playClick();
-                  onUpdate({ difficulty: lvl });
-                }}
-                className={`py-2 px-3 rounded-xl border-2 text-left transition-all ${
-                  isSelected 
-                    ? 'border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-200 font-bold' 
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <div className="text-xs font-bold">{labels[lvl].title}</div>
-                <div className="text-[10px] opacity-75">{labels[lvl].sub}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {showDifficulty && (
+        <DifficultyChoice difficulty={difficulty} onChange={level => onUpdate({ difficulty: level })} />
+      )}
     </div>
   );
 };
