@@ -94,14 +94,19 @@ export default function App() {
     }
 
     if (wasDrawingRef.current && gameState?.firstPlayerDraw?.winnerId) {
-      wasDrawingRef.current = false;
       setShowDrawResult(true);
-      const timer = setTimeout(() => setShowDrawResult(false), 7000);
-      return () => clearTimeout(timer);
     }
-
     wasDrawingRef.current = false;
   }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId]);
+
+  // Le délai vit dans son propre effet : attaché à la phase, un premier joueur qui
+  // lançait le dé dans les sept secondes annulait la minuterie, et l'écran du
+  // tirage restait là jusqu'à ce qu'on le ferme à la main.
+  useEffect(() => {
+    if (!showDrawResult) return;
+    const timer = setTimeout(() => setShowDrawResult(false), 7000);
+    return () => clearTimeout(timer);
+  }, [showDrawResult]);
 
   // Extract URL parameter for join link
   const urlParams = new URLSearchParams(window.location.search);
@@ -463,7 +468,9 @@ export default function App() {
 
   // Tirage du premier joueur : plateau et questions n'ont rien à faire à l'écran
   // tant que la table ne sait pas qui ouvre la partie.
-  if (gameState.phase === 'first_player_roll' || showDrawResult) {
+  // Personne ne touche la tablette : elle revient au plateau dès que le dé part.
+  const showsDrawVerdict = showDrawResult && !(isTableScreen && gameState.phase !== 'rolling');
+  if (gameState.phase === 'first_player_roll' || showsDrawVerdict) {
     return (
       <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col">
         {seatRequestLayer}
@@ -497,7 +504,7 @@ export default function App() {
   // recouvrent, et aucune commande de jeu n'y est montée.
   if (isTableScreen) {
     return (
-      <div className="flex min-h-dvh flex-col bg-slate-950 text-slate-100 select-none landscape:h-dvh">
+      <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
         {seatRequestLayer}
         <InGameHeader
           gameState={gameState}

@@ -452,6 +452,13 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       setIsRollingLocally(false);
       setShowingResultPause(null);
       prevDiceValRef.current = null;
+    } else if (gameState.phase !== 'moving') {
+      // La case peut être choisie avant la fin de la culbute rejouée par un écran
+      // qui vient d'arriver : ses minuteries sont annulées, et le plateau restait
+      // assombri pendant toute la carte. Invisible sur un téléphone, où la carte
+      // recouvre le plateau ; pas sur la tablette.
+      setIsRollingLocally(false);
+      setShowingResultPause(null);
     }
   }, [gameState.phase, gameState.activePlayerIndex]);
 

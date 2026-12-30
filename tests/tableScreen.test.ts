@@ -200,6 +200,14 @@ test('le mode ne se change pas après coup, et exclut le mode local', async () =
   await until(() => other.settings.wedgesToWin === 4, 'réglage pris');
   assert.ok(!other.settings.isTabletMode, 'un organisateur assis reste un joueur');
 
+  const local = await device();
+  const localCreated = next(local.socket, 'room-created');
+  local.socket.emit('create-room', { player: { name: 'Mamie' }, settings: { isLocalMode: true } });
+  const localRoom = rooms.get((await localCreated).roomCode)!;
+  local.socket.emit('update-settings', { roomCode: localRoom.code, settings: { isTabletMode: true, wedgesToWin: 4 } });
+  await until(() => localRoom.settings.wedgesToWin === 4, 'réglage pris');
+  assert.equal(localRoom.settings.isLocalMode, true, 'le mode local n’est pas coupé au passage');
+
   assert.equal(sanitizeSettings({ isTabletMode: true, isLocalMode: true }).isLocalMode, false);
 });
 

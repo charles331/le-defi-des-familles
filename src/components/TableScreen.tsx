@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
 import { GameState } from '../types';
 import { AVATARS } from '../data/avatars';
@@ -41,6 +41,38 @@ function useRemainingSeconds(gameState: GameState): number | null {
 }
 
 /**
+ * Réduit le contenu jusqu'à ce qu'il tienne dans sa colonne.
+ *
+ * Personne ne fait défiler une tablette posée au milieu de la table : une longue
+ * carte à six joueurs y perdait son quatrième choix, puis « Le saviez-vous ? ».
+ * On essaie donc les tailles de la plus grande à la plus petite.
+ */
+const FIT_ZOOMS = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
+function useFitZoom(contentKey: string) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const content = contentRef.current;
+    if (!box || !content) return;
+    const fit = () => {
+      for (const zoom of FIT_ZOOMS) {
+        content.style.setProperty('zoom', String(zoom));
+        if (box.scrollHeight <= box.clientHeight) break;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [contentKey]);
+
+  return { boxRef, contentRef };
+}
+
+/**
  * L'écran posé au milieu de la table (mode tablette).
  *
  * Il ne se touche pas : il montre. Contrairement aux téléphones, où la carte
@@ -57,8 +89,6 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   const wheelSpin = useSurpriseWheel(gameState.surpriseWheel, gameState.bonusAwardedThisTurn);
   const boardCategories = resolveBoardCategories(gameState.boardCategories);
 
-  if (!activePlayer) return null;
-
   const question = gameState.currentQuestion;
   const isEvaluating = gameState.phase === 'evaluating';
   const showCard = Boolean(question) && (isEvaluating || (gameState.phase === 'question' && isCardVisible));
@@ -67,10 +97,27 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
     && gameState.surpriseSpinThisTurn === true
     && (gameState.questionStartTime ?? null) === null;
   const recap = gameState.lastQuestionRecap;
+  // Le serveur crédite le bonus dès l'arrivée sur la case Surprise. L'afficher
+  // aussitôt dans les scores annoncerait le lot avant que la roue ait tourné.
+  const secretBonus = gameState.surpriseSpinThisTurn === true
+    && (gameState.questionStartTime ?? null) === null
+    && !wheelSpin.settled
+    ? gameState.bonusAwardedThisTurn
+    : null;
+  const { boxRef, contentRef } = useFitZoom([
+    gameState.phase, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
+    gameState.players.length, gameState.activeQuestionBonus?.type,
+  ].join('|'));
+
+  // À côté d'une carte, une grande table cède la place : le prénom d'abord, la
+  // couleur du pion en pastille.
+  const isCompact = showCard && gameState.players.length > 4;
+
+  if (!activePlayer) return null;
 
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 p-3 landscape:flex-row landscape:items-stretch landscape:justify-center">
-      <div className="w-[min(calc(100vw-1.5rem),56dvh)] shrink-0 self-center landscape:w-[min(calc(100dvh-6rem),60vw)]">
+      <div className="w-[min(calc(100vw-1.5rem),50dvh)] shrink-0 self-center landscape:w-[min(calc(100dvh-6rem),60vw)]">
         <GameCanvasBoard
           gameState={gameState}
           currentUserId=""
@@ -81,9 +128,10 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
         />
       </div>
 
-      <div className="flex w-full min-w-0 flex-1 flex-col gap-3 landscape:max-w-xl landscape:overflow-y-auto">
+      <div ref={boxRef} className="min-h-0 w-full min-w-0 flex-1 overflow-y-auto landscape:max-w-xl">
+      <div ref={contentRef} className="flex flex-col gap-3">
         {showWheel ? (
-          <section className="flex flex-1 flex-col items-center justify-center gap-4 rounded-3xl border border-pink-500/40 bg-slate-900 p-5 text-center">
+          <section className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-pink-500/40 bg-slate-900 p-5 text-center">
             <p className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-pink-300">
               <Gift className="h-5 w-5" /> La roue de {activePlayer.name}
             </p>
@@ -136,11 +184,15 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
           </section>
         )}
 
-        <ul className="grid grid-cols-2 gap-2">
+        <ul className={`grid gap-2 ${isCompact ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {gameState.players.map((player, index) => {
-            const bonuses = gameState.settings.enableBonuses
-              ? BONUS_ROSTER.filter(type => (player.bonuses?.[type] ?? 0) > 0)
-              : [];
+            const bonuses = (gameState.settings.enableBonuses ? BONUS_ROSTER : [])
+              .map(type => ({
+                type,
+                count: (player.bonuses?.[type] ?? 0)
+                  - (type === secretBonus && player.id === activePlayer.id ? 1 : 0),
+              }))
+              .filter(({ count }) => count > 0);
             return (
               <li
                 key={player.id}
@@ -152,10 +204,10 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl"
+                    className={`flex shrink-0 items-center justify-center rounded-full ${isCompact ? 'h-3 w-3' : 'h-10 w-10 text-xl'}`}
                     style={{ backgroundColor: player.color }}
                   >
-                    {AVATARS.find(a => a.id === player.avatarId)?.emoji || '🦁'}
+                    {!isCompact && (AVATARS.find(a => a.id === player.avatarId)?.emoji || '🦁')}
                   </span>
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
@@ -164,15 +216,16 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                     </p>
                     <p className="text-xs font-semibold text-slate-400">
                       {player.wedges.length}/{gameState.settings.wedgesToWin || 6}
-                      {bonuses.map(type => ` · ${BONUS_LOOK[type].emoji} ${player.bonuses?.[type]}`)}
+                      {bonuses.map(({ type, count }) => ` · ${BONUS_LOOK[type].emoji} ${count}`)}
                     </p>
                   </div>
                 </div>
-                <PlayerWedgeBadge wedges={player.wedges} size={44} categories={boardCategories} />
+                <PlayerWedgeBadge wedges={player.wedges} size={showCard ? 34 : 44} categories={boardCategories} />
               </li>
             );
           })}
         </ul>
+      </div>
       </div>
     </main>
   );
@@ -218,7 +271,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
         <p className="text-2xl font-black leading-snug text-white">{question.question}</p>
 
         {format !== 'open' ? (
-          <ul className="grid gap-2.5">
+          <ul className="grid gap-2.5 portrait:grid-cols-2">
             {question.options.map((option, index) => {
               if (hidden.includes(index) && !result) return null;
               const isSolution = result !== null && index === question.correctAnswerIndex;

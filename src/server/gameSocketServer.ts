@@ -1094,11 +1094,14 @@ export function attachGameSocketServer(
       // inconnue faisait planter le rendu du plateau. Rien de tout cela n'est
       // atteignable depuis l'interface — c'est précisément pourquoi personne ne s'en
       // apercevrait.
-      const changes = sanitizeSettings(data.settings);
       // Le mode tablette se décide à la création : l'activer ensuite laisserait
       // l'organisateur assis à la table, le couper y laisserait la tablette sans
-      // siège. Le mode local n'a pas davantage de sens devant elle.
-      delete changes.isTabletMode;
+      // siège. Écarté avant la validation, qui couperait sinon le mode local.
+      // Celui-ci n'a pas davantage de sens devant une tablette.
+      const requested: unknown = isPlainObject(data.settings)
+        ? { ...data.settings, isTabletMode: undefined }
+        : data.settings;
+      const changes = sanitizeSettings(requested);
       if (room.settings.isTabletMode) delete changes.isLocalMode;
       room.settings = { ...room.settings, ...changes };
       room.gameState.settings = room.settings;

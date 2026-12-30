@@ -21,15 +21,22 @@ export function useWakeLock(active: boolean): void {
     if (!active || !wakeLock) return;
 
     let sentinel: WakeLockSentinelLike | null = null;
+    let pending = false;
     let cancelled = false;
     const acquire = async () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || pending) return;
+      pending = true;
       try {
+        // Redemander libère d'abord l'ancien verrou : un seul est tenu à la fois.
+        await sentinel?.release();
+        sentinel = null;
         const next = await wakeLock.request('screen');
         if (cancelled) void next.release();
         else sentinel = next;
       } catch {
         // Refusé par le système : rien à faire de plus.
+      } finally {
+        pending = false;
       }
     };
     void acquire();
