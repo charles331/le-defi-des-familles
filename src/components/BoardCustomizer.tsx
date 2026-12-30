@@ -27,6 +27,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
   onUpdateSettings,
   customPacks = []
 }) => {
+  const [refusedCategory, setRefusedCategory] = useState<CategoryId | null>(null);
   const [customThemeInput, setCustomThemeInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [genSuccess, setGenSuccess] = useState<string | null>(null);
@@ -55,13 +56,19 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
    * une catégorie et qu'une autre disparaissait sans un mot.
    */
   const handleCategoryToggle = (catId: CategoryId) => {
+    if (!settings.selectedCategories.includes(catId) && selectionComplete) {
+      // Un bouton désactivé ne répond pas au doigt, et son infobulle n'existe qu'à la
+      // souris : sur la tablette, la catégorie semblait simplement cassée.
+      setRefusedCategory(catId);
+      return;
+    }
+    setRefusedCategory(null);
     const current = [...settings.selectedCategories];
     if (current.includes(catId)) {
       soundManager.playClick();
       onUpdateSettings({ selectedCategories: current.filter(c => c !== catId) });
       return;
     }
-    if (current.length >= BOARD_CATEGORY_COUNT) return; // il faut d'abord en retirer une
     soundManager.playClick();
     onUpdateSettings({ selectedCategories: [...current, catId] });
   };
@@ -174,6 +181,11 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
           </span>
         </div>
 
+        {refusedCategory && selectionComplete && (
+          <p role="status" className="mb-2 rounded-xl bg-amber-100 px-3 py-2.5 text-sm font-bold text-amber-950">
+            Le plateau a déjà ses {BOARD_CATEGORY_COUNT} catégories. Touchez d’abord celle à enlever, puis {CATEGORIES[refusedCategory].name}.
+          </p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {allCategoryKeys.map((catId) => {
             const cat = CATEGORIES[catId];
@@ -183,15 +195,13 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
               <button
                 key={catId}
                 type="button"
-                disabled={!isHost || (!isSelected && selectionComplete)}
+                disabled={!isHost}
+                aria-pressed={isSelected}
                 onClick={() => handleCategoryToggle(catId)}
-                title={!isSelected && selectionComplete
-                  ? 'Retirez d’abord une catégorie du plateau'
-                  : undefined}
-                className={`flex items-center gap-2.5 p-2.5 rounded-xl border-2 text-left transition-all ${
+                className={`flex min-h-12 items-center gap-2.5 p-2.5 rounded-xl border-2 text-left transition-all ${
                   isSelected 
                     ? 'border-transparent shadow-md' 
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/40 opacity-50'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/40 opacity-70'
                 }`}
                 style={{
                   backgroundColor: isSelected ? `${cat.color}15` : undefined,
@@ -230,7 +240,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
                   soundManager.playClick();
                   onUpdateSettings({ timerSeconds: sec });
                 }}
-                className={`flex-1 py-2 rounded-xl font-bold text-xs border-2 transition-all ${
+                className={`flex-1 min-h-12 py-2 rounded-xl font-bold text-sm border-2 transition-all ${
                   settings.timerSeconds === sec 
                     ? 'border-amber-500 bg-amber-500 text-white' 
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -259,7 +269,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
                   soundManager.playClick();
                   onUpdateSettings({ wedgesToWin: num });
                 }}
-                className={`flex-1 py-2 rounded-xl font-bold text-xs border-2 transition-all ${
+                className={`flex-1 min-h-12 py-2 rounded-xl font-bold text-sm border-2 transition-all ${
                   settings.wedgesToWin === num 
                     ? 'border-amber-500 bg-amber-500 text-white' 
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -297,7 +307,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
             soundManager.playClick();
             onUpdateSettings({ enableBonuses: !settings.enableBonuses });
           }}
-          className={`flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-black transition-all ${
+          className={`flex shrink-0 items-center gap-1.5 min-h-12 rounded-xl px-4 py-2.5 text-sm font-black transition-all ${
             settings.enableBonuses
               ? 'bg-pink-500 text-white shadow-md ring-2 ring-pink-400/50'
               : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300'
@@ -338,7 +348,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
             soundManager.playClick();
             onUpdateSettings({ isReaderMode: !settings.isReaderMode });
           }}
-          className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 shrink-0 disabled:opacity-70 ${
+          className={`min-h-12 px-4 py-2.5 rounded-xl font-black text-sm transition-all flex items-center gap-1.5 shrink-0 disabled:opacity-70 ${
             isReadAloud
               ? 'bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-400/50'
               : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
@@ -374,7 +384,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
             soundManager.playClick();
             onUpdateSettings({ enableLiveCamera: !settings.enableLiveCamera });
           }}
-          className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 shrink-0 ${
+          className={`min-h-12 px-4 py-2.5 rounded-xl font-black text-sm transition-all flex items-center gap-1.5 shrink-0 ${
             settings.enableLiveCamera
               ? 'bg-purple-600 text-white shadow-md ring-2 ring-purple-400/50'
               : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
