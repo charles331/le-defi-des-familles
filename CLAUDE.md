@@ -268,7 +268,8 @@ Points de vigilance connus :
 - En mode tablette, l'énoncé n'est que sur la tablette et chez le lecteur
   (`isQuestionOffPhones`) : tout ajout à `QuestionModal` qui cite la question doit
   passer par `isCardMasked`. Le plateau y change de taille entre le jeu et une carte ;
-  ne pas le ramener à une taille unique.
+  ne pas le ramener à une taille unique. Tout écran ouvert depuis la tablette porte la
+  classe `.tablet-ui`, qui le grossit : dessiné pour un téléphone, il y est illisible.
 - Un verdict se corrige (ADR 0012) : `resolveAnswer` garde l'état d'avant dans
   `answerUndo` et la correction **rejoue** la réponse. Tout nouvel effet d'une réponse
   sur un joueur doit entrer dans `before`, et tout chemin qui lance le dé ou change

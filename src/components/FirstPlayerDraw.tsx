@@ -251,7 +251,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
 
   return (
     <div ref={boxRef} className={`flex w-full flex-1 items-start justify-center p-3 sm:p-5 ${isTableScreen ? 'min-h-0 overflow-y-auto' : ''}`}>
-      <div ref={contentRef} className={isTableScreen ? 'w-full space-y-4' : 'w-full max-w-lg space-y-4'}>
+      <div ref={contentRef} className={isTableScreen ? 'grid w-full content-start gap-4 landscape:grid-cols-2' : 'w-full max-w-lg space-y-4'}>
         {/* ------------------------------------------------------------- règle */}
         <div className="rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-950/60 to-slate-900 p-4 text-center shadow-2xl">
           <div className="flex items-center justify-center gap-2 text-xs font-black uppercase tracking-widest text-amber-400">
@@ -259,7 +259,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
             Qui commence ?
           </div>
           <h2 className="mt-1.5 text-xl font-black text-white sm:text-2xl">{headline()}</h2>
-          <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-slate-300 sm:text-xs">
+          <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-slate-300 sm:text-sm">
             {showsTiming ? (
               <>
                 Un seul lancer chacun, tous en même temps. Le plus haut score ouvre la partie ;
@@ -302,7 +302,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
                   <div className="flex flex-col items-center gap-2 py-6 text-center">
                     <Hourglass className="h-8 w-8 animate-pulse text-amber-400" />
                     <p className="text-sm font-bold text-slate-200">Le tirage est en cours.</p>
-                    <p className="text-[11px] font-medium text-slate-400">{pendingLine}</p>
+                    <p className="text-[11px] font-medium text-slate-400 sm:text-sm">{pendingLine}</p>
                   </div>
                 )}
               </>
@@ -333,7 +333,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
                       Vous avez fait <strong className="text-amber-300">{myRoll.value}</strong>
                       {showsTiming ? ` en ${formatSeconds(myRoll.elapsedMs)}` : ''}.
                     </p>
-                    <p className="text-[11px] font-medium text-slate-400">{pendingLine}</p>
+                    <p className="text-[11px] font-medium text-slate-400 sm:text-sm">{pendingLine}</p>
                   </div>
                 )}
               </>
@@ -341,14 +341,14 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
               <div className="flex flex-col items-center gap-2 py-6 text-center">
                 <Hourglass className="h-8 w-8 animate-pulse text-amber-400" />
                 <p className="text-sm font-bold text-slate-200">Le tirage est en cours.</p>
-                <p className="text-[11px] font-medium text-slate-400">{pendingLine}</p>
+                <p className="text-[11px] font-medium text-slate-400 sm:text-sm">{pendingLine}</p>
               </div>
             )}
           </div>
         )}
 
         {/* ------------------------------------------------------ tableau des lancers */}
-        <div className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-xl">
+        <div className={`overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 shadow-xl ${isTableScreen ? 'landscape:col-start-2 landscape:row-start-1 landscape:row-span-3' : ''}`}>
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2 text-[11px] font-black uppercase tracking-widest text-slate-400">
             <span>Lancers du tirage</span>
             <span className="normal-case tracking-normal text-slate-500">
@@ -377,7 +377,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
                       {avatar.emoji}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-sm font-bold text-slate-100">
+                      <div className="flex items-center gap-1.5 text-sm font-bold text-slate-100 sm:text-base">
                         <span className="truncate">{player.name}</span>
                         {isWinner && <Crown className="h-4 w-4 shrink-0 text-amber-400" />}
                         {player.id === currentUserId && !isLocalMode && (
@@ -386,7 +386,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] font-medium text-slate-400">
+                      <div className="text-[11px] font-medium text-slate-400 sm:text-sm">
                         {roll
                           ? showsTiming
                             ? `Lancé en ${formatSeconds(roll.elapsedMs)}`

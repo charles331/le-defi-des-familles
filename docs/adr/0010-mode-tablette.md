@@ -65,3 +65,8 @@ répond, et le plateau était trop petit.
   resserre que le temps d'une carte. Une taille unique le condamnait à celle du pire
   moment. Le bandeau du haut a disparu : code, pause et menu sont au bas de la colonne.
 - **Plein écran** dans le menu : la directive `fullscreen` passe à `self`.
+- **Les commandes se lisent d'un bras de distance.** Signalé en partie : menu
+  « illisible et inutilisable ». Salon, tirage, menu, liste des joueurs, règles, demandes
+  d'entrée et victoire grossissent d'un bloc selon la taille de l'écran (`.tablet-ui`,
+  `src/index.css`) : aucun texte sous 12 px, aucun bouton sous 44 px. Tout nouvel écran
+  ouvert depuis la tablette doit porter cette classe.

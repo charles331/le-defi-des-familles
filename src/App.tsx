@@ -467,11 +467,11 @@ export default function App() {
   // Au-dessus de tous les écrans : une demande peut arriver au salon comme en
   // pleine partie, et l'attente commence avant d'avoir un état de partie.
   const seatRequestLayer = (
-    <>
+    <div className={isTableScreen ? 'tablet-ui absolute' : 'absolute'}>
       <SeatRequestBanner requests={seatRequests} onAnswer={handleAnswerSeatRequest} />
       <SeatRequestWaiting pending={pendingSeatRequest} onCancel={handleCancelSeatRequest} />
       <OfflineBanner visible={isOffline} />
-    </>
+    </div>
   );
 
   // Render Lobby if not in active game or in lobby phase
@@ -506,15 +506,19 @@ export default function App() {
   // Personne ne touche la tablette : elle revient au plateau dès que le dé part.
   const showsDrawVerdict = showDrawResult && !(isTableScreen && gameState.phase !== 'rolling');
   if (gameState.phase === 'first_player_roll' || showsDrawVerdict) {
+    const drawHeader = (
+      <InGameHeader
+        gameState={gameState}
+        onLeaveGame={handleLeaveGame}
+        onTogglePause={handleTogglePause}
+        isHost={isHostPlayer}
+        isCompact={isTableScreen}
+      />
+    );
     return (
       <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} bg-slate-950 text-slate-100 flex flex-col`}>
         {seatRequestLayer}
-        <InGameHeader
-          gameState={gameState}
-          onLeaveGame={handleLeaveGame}
-          onTogglePause={handleTogglePause}
-          isHost={isHostPlayer}
-        />
+        {!isTableScreen && drawHeader}
         <React.Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
@@ -532,6 +536,8 @@ export default function App() {
             isTableScreen={isTableScreen}
           />
         </React.Suspense>
+        {/* Sur la tablette, les commandes gardent leur place du bas, comme en jeu. */}
+        {isTableScreen && <div className="p-2 pt-0">{drawHeader}</div>}
       </div>
     );
   }

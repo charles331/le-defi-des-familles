@@ -158,3 +158,26 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ------------------------------------------------------------------
+   Commandes de la tablette.
+
+   Les écrans de réglage sont dessinés pour un téléphone tenu à trente
+   centimètres ; posés au milieu de la table, ils étaient illisibles —
+   signalé en partie. On les grossit d'un bloc, selon la place : reprendre
+   chaque taille à la main en aurait oublié.
+   ------------------------------------------------------------------ */
+.tablet-ui { zoom: 1; }
+@media (min-width: 700px) { .tablet-ui { zoom: 1.12; } }
+@media (min-width: 700px) and (min-height: 660px) { .tablet-ui { zoom: 1.25; } }
+@media (min-width: 1100px) and (min-height: 720px) { .tablet-ui { zoom: 1.35; } }
+@media (min-width: 1300px) and (min-height: 880px) { .tablet-ui { zoom: 1.55; } }
+
+/* L'accueil ne sait pas encore à quoi l'appareil servira : on ne grossit que
+   les grands écrans qui se touchent. */
+.tablet-only { display: none; }
+@media (min-width: 700px) and (any-pointer: coarse) {
+  .tablet-home { zoom: 1.2; }
+  .tablet-only { display: flex; }
+  .tablet-never { display: none; }
+}

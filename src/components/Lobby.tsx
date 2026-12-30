@@ -209,15 +209,19 @@ export const Lobby: React.FC<LobbyProps> = ({
   // If already in a lobby room session
   if (gameState && gameState.phase === 'lobby') {
     return (
-      <div className="w-full max-w-4xl mx-auto p-3 sm:p-6 space-y-6 animate-fadeIn">
+      <div className={isTableScreen
+        ? `tablet-ui grid w-full items-start gap-4 p-3 animate-fadeIn ${showAdvancedSettings ? '' : 'landscape:grid-cols-2'}`
+        : 'w-full max-w-4xl mx-auto p-3 sm:p-6 space-y-6 animate-fadeIn'}>
         
         {/* Room Header Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-2 border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-2xl text-white flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className={`bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-2 border-amber-500/40 rounded-3xl shadow-2xl text-white flex items-center justify-between gap-4 ${isTableScreen ? `px-4 py-3 ${showAdvancedSettings ? '' : 'landscape:col-span-2'}` : 'p-5 sm:p-6 flex-col md:flex-row'}`}>
           <div className="space-y-1 text-center md:text-left">
+            {!isTableScreen && (
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 font-extrabold text-xs">
               <Sparkles className="w-4 h-4" /> SALON PRIVÉ FAMILIAL
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black">
+            )}
+            <h2 className={isTableScreen ? 'text-xl font-black' : 'text-2xl sm:text-3xl font-black'}>
               {isTableScreen
                 ? 'Le plateau est prêt'
                 : <>Code du salon : <span className="text-amber-400 font-mono tracking-wider">{gameState.roomCode}</span></>}
@@ -231,7 +235,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             {!gameState.settings.isLocalMode && (
               <button
                 onClick={handleCopyInviteLink}
-                className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-2xl flex items-center gap-2 shadow-lg transition-all"
+                className="min-h-11 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-2xl flex items-center gap-2 shadow-lg transition-all"
               >
                 {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copiedLink ? 'Lien Copié !' : 'Partager le Lien / Code'}
@@ -241,7 +245,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             {onLeaveGame && (
               <button
                 onClick={() => setShowLeaveLobbyModal(true)}
-                className="px-4 py-2.5 bg-red-950/80 hover:bg-red-900 border border-red-500/40 text-red-200 font-bold text-xs rounded-2xl flex items-center gap-2 shadow-lg transition-all"
+                className="min-h-11 px-4 py-2.5 bg-red-950/80 hover:bg-red-900 border border-red-500/40 text-red-200 font-bold text-xs rounded-2xl flex items-center gap-2 shadow-lg transition-all"
                 title="Quitter ce salon"
               >
                 <LogOut className="w-4 h-4 text-red-400" />
@@ -272,7 +276,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   onClick={() => setShowLeaveLobbyModal(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors"
+                  className="min-h-11 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors"
                 >
                   Rester dans le salon
                 </button>
@@ -281,7 +285,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     setShowLeaveLobbyModal(false);
                     if (onLeaveGame) onLeaveGame();
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-lg transition-colors flex items-center gap-1.5"
+                  className="min-h-11 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-lg transition-colors flex items-center gap-1.5"
                 >
                   <LogOut className="w-4 h-4" />
                   Oui, quitter le salon
@@ -297,19 +301,20 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         )}
 
-        {isTableScreen && (
-          <div className="flex flex-col items-center justify-center gap-6 rounded-3xl border-2 border-amber-500/40 bg-slate-900 p-6 text-center text-white sm:flex-row">
+        {/* Les réglages prennent toute la largeur, à la place du QR code. */}
+        {isTableScreen && !showAdvancedSettings && (
+          <div className="flex flex-col items-center justify-center gap-4 rounded-3xl border-2 border-amber-500/40 bg-slate-900 p-5 text-center text-white portrait:sm:flex-row">
             <QrCode
               value={inviteUrl}
               label="QR code pour rejoindre le salon"
-              className="h-52 w-52 shrink-0 rounded-2xl"
+              className="h-44 w-44 shrink-0 rounded-2xl"
             />
             <div>
               <p className="text-2xl font-black">Scannez avec votre téléphone</p>
               <p className="mt-3 text-base font-bold text-slate-300">
                 ou ouvrez <strong className="text-white">{window.location.host}</strong>, touchez « Rejoindre » et tapez
               </p>
-              <p className="my-2 whitespace-nowrap font-mono text-4xl font-black tracking-wider text-amber-400 sm:text-5xl">
+              <p className="my-2 whitespace-nowrap font-mono text-4xl font-black tracking-wider text-amber-400">
                 {gameState.roomCode}
               </p>
               <p className="text-sm font-semibold text-slate-400">
@@ -319,7 +324,7 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className={isTableScreen ? 'flex flex-col gap-4' : 'grid grid-cols-1 md:grid-cols-2 gap-6'}>
           
           {/* Players List & Avatar Profile Section */}
           <div className="space-y-5">
@@ -340,7 +345,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
 
               {/* Player Cards */}
-              <div className={`space-y-2.5 overflow-y-auto p-1 custom-scrollbar ${isTableScreen ? '' : 'max-h-64'}`}>
+              <div className={isTableScreen ? 'grid gap-2 portrait:grid-cols-2' : 'space-y-2.5 overflow-y-auto p-1 custom-scrollbar max-h-64'}>
                 {gameState.players.length === 0 && (
                   <p className="py-6 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
                     Personne pour l’instant : les joueurs apparaîtront ici.
@@ -462,8 +467,8 @@ export const Lobby: React.FC<LobbyProps> = ({
             )}
           </div>
 
-          {/* Board Customizer & Launch Button */}
-          <div className="space-y-5">
+          {/* Sur la tablette, « Démarrer » vient en premier : il sortait de l'écran. */}
+          <div className={isTableScreen ? 'order-first flex flex-col-reverse gap-4' : 'space-y-5'}>
             <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
               <button
                 type="button"
@@ -519,7 +524,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     soundManager.playClick();
                     onStartGame();
                   }}
-                  className="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-lg rounded-3xl flex items-center justify-center gap-3 shadow-2xl scale-105 active:scale-100 transition-all disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed"
+                  className={`w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-lg rounded-3xl flex items-center justify-center gap-3 shadow-2xl active:scale-100 transition-all disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed ${isTableScreen ? '' : 'scale-105'}`}
                 >
                   <Play className="w-6 h-6 fill-slate-950 stroke-none" />
                   {!categoriesReady
@@ -591,7 +596,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const isJoining = tab === 'join';
 
   return (
-    <div className="w-full max-w-md mx-auto p-4 sm:p-6 space-y-5 animate-fadeIn">
+    <div className="tablet-home w-full max-w-md mx-auto p-4 sm:p-6 space-y-5 animate-fadeIn">
 
       {/* Hero compact : le nom du jeu et sa promesse tiennent au-dessus de la ligne de flottaison.
 
@@ -618,6 +623,20 @@ export const Lobby: React.FC<LobbyProps> = ({
         <div className="p-3 bg-red-500/10 border border-red-500/40 text-red-600 dark:text-red-300 text-xs font-bold rounded-2xl text-center">
           {errorMessage}
         </div>
+      )}
+
+      {/* Sur une tablette, ce choix-là passe devant : il était le dernier de la liste. */}
+      {!isJoining && (
+        <button
+          onClick={handleCreateTablet}
+          className="tablet-only w-full items-center justify-center gap-3 rounded-3xl border-2 border-amber-500 bg-slate-900 px-4 py-4 text-left text-white"
+        >
+          <Tablet className="h-8 w-8 shrink-0 text-amber-400" />
+          <span>
+            <span className="block text-base font-black">Cette tablette sert de plateau</span>
+            <span className="block text-sm font-semibold text-slate-300">Chacun joue sur son téléphone</span>
+          </span>
+        </button>
       )}
 
       {/* Carte d'action : onglet, prénom et bouton principal tiennent ensemble sans scroll */}
@@ -784,7 +803,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </button>
             <button
               onClick={handleCreateTablet}
-              className="w-full py-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 border border-slate-700 transition-all"
+              className="tablet-never w-full py-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 border border-slate-700 transition-all"
             >
               <Tablet className="w-4 h-4 text-amber-400" />
               Cette tablette sert de plateau (chacun son téléphone)
