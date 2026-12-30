@@ -17,11 +17,22 @@ export function useFitZoom(contentKey: string, enabled = true) {
     const box = boxRef.current;
     const content = contentRef.current;
     if (!enabled || !box || !content) return;
+    // Chaque essai force une mise en page : on cherche par moitiés, et le premier
+    // rappel de l'observateur, à cadre inchangé, ne refait rien.
+    let width = -1;
+    let height = -1;
     const fit = () => {
-      for (const zoom of FIT_ZOOMS) {
-        content.style.setProperty('zoom', String(zoom));
-        if (box.scrollHeight <= box.clientHeight) break;
+      if (box.clientWidth === width && box.clientHeight === height) return;
+      width = box.clientWidth;
+      height = box.clientHeight;
+      let low = 0;
+      let high = FIT_ZOOMS.length - 1;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        content.style.setProperty('zoom', String(FIT_ZOOMS[middle]));
+        if (box.scrollHeight <= box.clientHeight) high = middle; else low = middle + 1;
       }
+      content.style.setProperty('zoom', String(FIT_ZOOMS[low]));
     };
     fit();
     if (typeof ResizeObserver === 'undefined') return;

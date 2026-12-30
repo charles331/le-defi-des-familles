@@ -452,9 +452,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         {/* Progress Timer Line */}
         {showTimer && (
           <div className="h-1 w-full shrink-0 bg-slate-200 dark:bg-slate-800">
+            {/* `transform` et non `width` : la largeur animée refaisait la mise en page
+                soixante fois par seconde, pendant toute la carte. */}
             <div
-              className={`h-full transition-all duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
-              style={{ width: `${timerPercent}%` }}
+              className={`h-full w-full origin-left transition-transform duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
+              style={{ transform: `scaleX(${timerPercent / 100})` }}
             />
           </div>
         )}

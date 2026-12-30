@@ -1179,7 +1179,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
-              className="pointer-events-none absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
+              className="pointer-events-none absolute inset-0 bg-slate-950/45"
               style={{ zIndex: BOARD_LAYER.overlay }}
             />
           )}
@@ -1196,7 +1196,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               style={{ zIndex: BOARD_LAYER.overlay }}
               className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center"
             >
-              <div className="flex items-center gap-3 rounded-3xl border border-amber-400/70 bg-slate-950/85 px-5 py-3 shadow-2xl backdrop-blur-md">
+              <div className="flex items-center gap-3 rounded-3xl border border-amber-400/70 bg-slate-950/90 px-5 py-3 shadow-2xl">
                 <Dices className="h-6 w-6 text-amber-400" />
                 <span className="text-sm font-bold text-slate-200">
                   {/* Le flash s'affiche sur tous les appareils : « vous » n'est
