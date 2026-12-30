@@ -135,7 +135,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
             <p className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-pink-300">
               <Gift className="h-5 w-5" /> La roue de {activePlayer.name}
             </p>
-            <SurpriseWheelDisc spin={wheelSpin} size={240} />
+            <SurpriseWheelDisc spin={wheelSpin} size={240} pointerColor="#FFFFFF" />
             <p className="text-xl font-black text-white">
               {wheelSpin.settled
                 ? gameState.bonusAwardedThisTurn
@@ -266,7 +266,11 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
 
       <div className="space-y-4 p-5">
         {reader && !result && (
-          <p className="text-sm font-bold text-amber-300">📖 {reader.name} lit la carte à voix haute</p>
+          <p className="text-sm font-bold text-amber-300">
+            {reader.isConnected
+              ? `📖 ${reader.name} lit la carte à voix haute`
+              : `📵 ${reader.name} a perdu la connexion : un autre joueur lira la carte s’il ne revient pas`}
+          </p>
         )}
         <p className="text-2xl font-black leading-snug text-white">{question.question}</p>
 

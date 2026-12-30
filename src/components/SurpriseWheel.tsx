@@ -73,9 +73,16 @@ export function useSurpriseWheel(
 }
 
 /** Le disque et son curseur. `size` en pixels : 176 sur un téléphone. */
-export const SurpriseWheelDisc: React.FC<{ spin: SurpriseWheelSpin; size?: number }> = ({ spin, size = 176 }) => (
+export const SurpriseWheelDisc: React.FC<{
+  spin: SurpriseWheelSpin;
+  size?: number;
+  /** Sur un fond toujours sombre, le curseur ne peut pas suivre le thème de l'appareil. */
+  pointerColor?: string;
+}> = ({ spin, size = 176, pointerColor }) => (
   <div className="relative" style={{ width: size, height: size }}>
-    <div className="absolute left-1/2 top-[-2px] z-10 h-0 w-0 -translate-x-1/2 border-x-8 border-t-[14px] border-x-transparent border-t-slate-900 dark:border-t-white" />
+    <div className="absolute left-1/2 top-[-2px] z-10 h-0 w-0 -translate-x-1/2 border-x-8 border-t-[14px] border-x-transparent border-t-slate-900 dark:border-t-white"
+      style={pointerColor ? { borderTopColor: pointerColor } : undefined}
+    />
     {/* La rotation est confiée à Motion, et non à une transition CSS.
         Une transition ne démarre que si sa durée existait *avant* le
         changement de valeur : React posait les deux dans le même

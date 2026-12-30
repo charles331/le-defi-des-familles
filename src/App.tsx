@@ -607,6 +607,7 @@ export default function App() {
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
             isCardOnTable={gameState.settings.isTabletMode === true}
+            isPaused={gameState.isPaused === true}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
@@ -638,6 +639,7 @@ export default function App() {
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
             isCardOnTable={gameState.settings.isTabletMode === true}
+            isPaused={gameState.isPaused === true}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}

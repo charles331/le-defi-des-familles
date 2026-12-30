@@ -33,6 +33,8 @@ interface QuestionModalProps {
   isLocalMode?: boolean;
   /** Mode tablette : l'énoncé est déjà lu par toute la table sur l'écran du milieu. */
   isCardOnTable?: boolean;
+  /** Partie en pause : le serveur décalera le décompte à la reprise, l'écran l'arrête. */
+  isPaused?: boolean;
   allPlayers?: Player[];
   currentUserId?: string;
   onSubmitAnswer: (optionIndex: number) => void;
@@ -62,6 +64,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   isReaderMode = false,
   isLocalMode = false,
   isCardOnTable = false,
+  isPaused = false,
   allPlayers = [],
   readerId: pinnedReaderId,
   currentUserId,
@@ -218,7 +221,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
 
   // Countdown timer effect
   useEffect(() => {
-    if (effectiveTimerSeconds <= 0 || lastAnswerResult || (isReaderMode && isLocalMode && !localReaderReady) || surpriseTimerPending) return;
+    if (isPaused || effectiveTimerSeconds <= 0 || lastAnswerResult || (isReaderMode && isLocalMode && !localReaderReady) || surpriseTimerPending) return;
 
     const interval = setInterval(() => {
       let remaining = effectiveTimerSeconds;
@@ -253,7 +256,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     isReaderMode,
     isLocalMode,
     localReaderReady,
-    surpriseTimerPending
+    surpriseTimerPending,
+    isPaused
   ]);
 
   const handleOptionClick = (idx: number) => {
