@@ -6,7 +6,7 @@ const GEOGRAPHY: Fact[] = [
   ['Quelle capitale est traversée par le fleuve Daugava ?', 'Riga', 'Tallinn', 'Vilnius', 'Minsk', 'La Daugava traverse Riga avant de se jeter dans le golfe du même nom.'],
   ['Dans quel pays se trouve la région historique de la Moravie ?', 'La Tchéquie', 'La Slovaquie', 'La Pologne', 'La Hongrie', 'La Moravie occupe l’est de la Tchéquie autour de villes comme Brno et Olomouc.'],
   ['Quel fleuve traverse Porto avant d’atteindre l’Atlantique ?', 'Le Douro', 'Le Tage', 'Le Guadiana', 'Le Minho', 'Le Douro sépare Porto de Vila Nova de Gaia, connue pour ses chais.'],
-  ['Quelle île italienne est séparée de la Corse par les bouches de Bonifacio ?', 'La Sardaigne', 'La Sicile', 'Elbe', 'Capri', 'Les bouches de Bonifacio relient les mers Tyrrhénienne et Méditerranée occidentale.'],
+  ['Quelle île italienne est séparée de la Corse par les bouches de Bonifacio ?', 'La Sardaigne', 'La Sicile', 'Ischia', 'Capri', 'Les bouches de Bonifacio relient les mers Tyrrhénienne et Méditerranée occidentale.'],
   ['Quel pays possède l’archipel du Svalbard ?', 'La Norvège', 'Le Danemark', 'La Finlande', 'La Russie', 'Le traité du Svalbard reconnaît la souveraineté norvégienne sur cet archipel arctique.'],
   ['Quelle province belge a Mons pour chef-lieu ?', 'Le Hainaut', 'Namur', 'Liège', 'Le Brabant wallon', 'Mons est le chef-lieu du Hainaut et se situe près des bassins de la Haine et de l’Escaut.'],
   ['Quel canal belge est célèbre pour ses quatre ascenseurs hydrauliques historiques ?', 'Le canal du Centre', 'Le canal Albert', 'Le canal de Willebroek', 'Le canal de Gand-Terneuzen', 'Les ascenseurs historiques du canal du Centre sont inscrits au patrimoine mondial de l’UNESCO.'],

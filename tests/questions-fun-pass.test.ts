@@ -16,8 +16,11 @@ function answer(id: string): string {
 test('les cinq cartes signalées offrent désormais un point d’entrée jouable', () => {
   assert.equal(answer('his_adulte_editorial_05_008'), 'Au Nigeria');
   assert.match(question('geo_adulte_editorial_04_016').question, /explorateur britannique/);
-  assert.equal(answer('art_adulte_editorial_030'), 'pointillisme');
-  assert.equal(answer('art_adulte_editorial_07_009'), 'L’affiche du Chat Noir');
+  // Réécrites avec l'ADR 0011 : on n'y colle plus une étiquette, on regarde l'œuvre.
+  // L'énoncé doit continuer de la nommer, c'est lui qui sert de point d'entrée.
+  assert.match(question('art_adulte_editorial_030').question, /Grande Jatte.*Seurat/);
+  assert.equal(answer('art_adulte_editorial_030'), 'Un singe');
+  assert.match(question('art_adulte_editorial_07_009').question, /Chat Noir/);
   assert.equal(answer('art_adulte_editorial_07_018'), 'Un marin aventurier');
 });
 

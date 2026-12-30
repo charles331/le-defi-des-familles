@@ -92,3 +92,28 @@ export function applyCardRewrites(questions: Question[], rewrites: CardRewrite[]
     };
   });
 }
+
+/**
+ * Écriture courte d'un QCM réécrit : identifiant, énoncé, bonne réponse,
+ * distracteurs, « Le saviez-vous ? ». Une passe de deux cents cartes se relit
+ * mieux quand chacune tient en quatre lignes.
+ */
+export function qcm(
+  id: string,
+  question: string,
+  answer: string,
+  distractors: [string, string, string],
+  explanation: string,
+): CardRewrite {
+  return { id, question, answer, distractors, explanation };
+}
+
+/** Écriture courte d'une affirmation Vrai/Faux réécrite. */
+export function vraiFaux(
+  id: string,
+  question: string,
+  isTrue: boolean,
+  explanation: string,
+): CardRewrite {
+  return { id, format: 'boolean', question, isTrue, explanation };
+}

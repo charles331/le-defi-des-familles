@@ -3,7 +3,9 @@ import {
   MAX_ADULT_OPTION_LENGTH,
   MAX_ADULT_QUESTION_LENGTH,
   MAX_BARE_NUMBER_RATIO,
+  MAX_DISTRACTOR_REUSE,
   MAX_SKELETON_REUSE,
+  TRUE_SHARE_RANGE,
   comparableAnswer,
   comparableFactText,
   echoesCorrectAnswer,
@@ -14,6 +16,8 @@ import {
   isBareNumberCard,
   isBareYearCard,
   isAttributionLotteryCard,
+  isQuantityAnswer,
+  isTextbookPrompt,
   leaksCorrectAnswer,
   promptGivesAwayQuantity,
   merelyRestatesQuestion,
@@ -190,6 +194,9 @@ for (const question of QUESTIONS_DATABASE) {
     if (isArtificialFillIn(question.question)) {
       editorialError(`Question adulte à trou artificielle`, question.id);
     }
+    if (isTextbookPrompt(question.question)) {
+      editorialError(`Consigne de manuel au lieu d'une question`, question.id);
+    }
     // Contrôles propres au QCM : les autres formats sont déjà passés par le
     // contrat éditorial partagé, qui applique les règles adaptées à leur forme.
     if (questionFormat(question) === 'mcq') {
@@ -354,6 +361,51 @@ for (const categoryId of CATEGORIES) {
   }
 }
 
+// --- Mauvais choix recyclés ---------------------------------------------------
+// « Renaissance » servait de mauvaise réponse à quinze cartes d'art : la même liste
+// de courants tournait d'une carte à l'autre, sans lien avec le sujet, et la bonne
+// réponse se devinait à son absence de familiarité. Les nombres sont exclus : « Cinq »
+// et « Dix » n'ont pas de sujet, les retrouver partout ne trahit rien.
+for (const categoryId of CATEGORIES) {
+  const uses = new Map<string, number>();
+  for (const question of QUESTIONS_DATABASE) {
+    if (question.categoryId !== categoryId || question.difficulty !== 'adulte') continue;
+    if (questionFormat(question) !== 'mcq') continue;
+    question.options.forEach((option, index) => {
+      if (index === question.correctAnswerIndex) return;
+      const key = comparableAnswer(option);
+      if (!isQuantityAnswer(key)) uses.set(key, (uses.get(key) ?? 0) + 1);
+    });
+  }
+  for (const [option, count] of uses) {
+    if (count > MAX_DISTRACTOR_REUSE) {
+      errors.push(
+        `${categoryId} propose ${count} fois le mauvais choix « ${option} »`
+          + ` (maximum ${MAX_DISTRACTOR_REUSE})`,
+      );
+    }
+  }
+}
+
+// --- Vrai/Faux : aucun des deux ne doit être le bon pari ----------------------
+// Trois affirmations sur quatre étaient vraies : répondre « Vrai » sans lire
+// rapportait plus que réfléchir. L'équilibre se mesure par niveau, car c'est à un
+// niveau que joue chaque personne.
+for (const difficulty of DIFFICULTIES) {
+  const rows = QUESTIONS_DATABASE.filter(
+    (question) => question.difficulty === difficulty && questionFormat(question) === 'boolean',
+  );
+  if (rows.length === 0) continue;
+  const trueCount = rows.filter((question) => normalize(answerOfQuestion(question)) === 'vrai').length;
+  const share = trueCount / rows.length;
+  if (share < TRUE_SHARE_RANGE.min || share > TRUE_SHARE_RANGE.max) {
+    errors.push(
+      `Niveau ${difficulty} : ${trueCount} affirmations vraies sur ${rows.length}`
+        + ` (attendu entre ${TRUE_SHARE_RANGE.min * 100} % et ${TRUE_SHARE_RANGE.max * 100} %)`,
+    );
+  }
+}
+
 // --- Contrat éditorial du niveau ado ---------------------------------------
 // Le niveau ado n'avait qu'une seule règle — ne pas recopier la banque enfant —
 // là où le niveau adulte en compte une douzaine. Les deux contrôles ci-dessous
@@ -484,6 +536,8 @@ if (errors.length > 0) {
       + ` choix ≤ ${MAX_ADULT_OPTION_LENGTH} caractères.`,
   );
   console.log(`Moules : aucun énoncé adulte réutilisé plus de ${MAX_SKELETON_REUSE} fois par catégorie.`);
+  console.log(`Mauvais choix : aucun ne ressert plus de ${MAX_DISTRACTOR_REUSE} fois dans une catégorie adulte.`);
+  console.log('Vrai/Faux : aucun niveau ne se gagne en répondant toujours la même chose.');
   console.log('Énoncés : aucun ne cite le nom propre qui désigne sa bonne réponse.');
   console.log('Niveaux : aucune carte enfant recopiée au niveau ado ou adulte.');
   console.log(

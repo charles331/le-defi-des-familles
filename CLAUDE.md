@@ -31,8 +31,8 @@ budgets de formes interdites. Les détecteurs vivent dans `src/data/questionRule
 et sont couverts par `tests/questionRules.test.ts`.
 
 Voir `docs/adr/0001` (architecture éditoriale), `docs/adr/0004` (niveau ado et note
-de fun) et `docs/adr/0006` (socle des niveaux jeunes) pour le *pourquoi* de chaque
-règle.
+de fun), `docs/adr/0006` (socle des niveaux jeunes) et `docs/adr/0011` (qualité des
+cartes adultes) pour le *pourquoi* de chaque règle.
 
 ### Ajouter des cartes, plutôt qu'en remplacer
 
@@ -85,6 +85,13 @@ comme « question impossible et vraiment pas fun ».
 - Une carte dont l'énoncé **décrit** sa réponse est bonne, même avec quatre noms
   propres : « Quel dieu grec règne sur les mers, armé de son trident ? ». La
   description *est* le chemin. Ne pas « corriger » ces cartes.
+- Pas de consigne de manuel : « Quelle création est associée à… ? », « À quel courant
+  rattache-t-on… ? ». Plus de cent cartes d'art en sortaient ; `isTextbookPrompt` les
+  refuse.
+- Des mauvais choix écrits **pour la carte**, qu'on pourrait défendre à table. Une
+  liste qui ressert d'une carte à l'autre fait deviner la bonne réponse ; l'audit
+  plafonne la réutilisation d'un même mauvais choix.
+- Autant de « Faux » que de « Vrai » : un lot de Vrai/Faux s'équilibre à l'écriture.
 - Jamais quatre millésimes voisins. L'année a sa place dans l'énoncé.
 - Une carte de quantité ne porte pas son nombre dans l'énoncé. « Combien de joueurs
   compte une équipe de rugby à sept ? » se recopie — signalé en partie, « la réponse
@@ -129,8 +136,10 @@ Huit paires signalées restent acceptées, listées et justifiées une par une d
 abricot orange. **Ajouter une entrée à cette liste est une décision éditoriale**, à
 discuter avant de l'écrire.
 
-Le report d'un niveau à l'autre est réglé : les cent quatorze cartes qui reposaient,
-plus haut, un fait déjà posé plus bas sont réécrites (`crossLevelRewrites.ts`).
+Le report d'un niveau à l'autre a été traité en deux passes. Les cent quatorze cartes qui reposaient,
+plus haut, un fait déjà posé plus bas sont réécrites (`crossLevelRewrites.ts`), puis celles que la paraphrase
+cachait au rapprochement textuel (`qualiteNiveauxRewrites.ts`) — l'audit ne sait pas
+voir ces dernières, elles se cherchent à l'œil.
 C'est toujours la carte du **niveau supérieur** qui cède : une carte enfant qui
 demande la capitale de la France est à sa place, c'est la carte adulte qui la recopie
 qui ne l'est pas.
