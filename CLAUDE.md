@@ -274,6 +274,10 @@ Points de vigilance connus :
   `answerUndo` et la correction **rejoue** la réponse. Tout nouvel effet d'une réponse
   sur un joueur doit entrer dans `before`, et tout chemin qui lance le dé ou change
   l'ordre de la table doit effacer `answerUndo`.
+- Le fond de l'écran est la couleur du **joueur actif** (`TurnBackdrop`, ADR 0013) ; la
+  catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
+  teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un
+  écran plein cadre qui le monte doit porter `isolate`.
 - Une case camembert se reconnaît à son **socle doré plein** et à son porte-camemberts :
   un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la

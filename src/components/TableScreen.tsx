@@ -192,8 +192,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                 key={player.id}
                 className={`flex items-center justify-between rounded-2xl border ${isCompact || isBigTable ? 'gap-1.5 p-2' : 'gap-2 p-2.5'} ${
                   index === gameState.activePlayerIndex
-                    ? 'border-amber-500 bg-slate-800'
-                    : 'border-slate-800 bg-slate-900/70'
+                    ? 'border-amber-500 bg-slate-800 ring-2 ring-amber-500/40'
+                    : 'border-slate-800 bg-slate-900'
                 }`}
               >
                 <div className={`flex min-w-0 items-center ${isCompact || isBigTable ? 'gap-1.5' : 'gap-2.5'}`}>
@@ -242,12 +242,18 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
     : undefined;
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-slate-700 bg-slate-900">
+    <section className="overflow-hidden rounded-3xl border-[6px] bg-slate-900" style={{ borderColor: category.color }}>
       <div
-        className="flex items-center justify-between gap-3 px-5 py-3 text-slate-950"
+        className="flex items-center justify-between gap-3 px-4 pb-3 pt-1.5 text-slate-950"
         style={{ backgroundColor: category.color }}
       >
-        <div className="min-w-0">
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-white text-2xl"
+          style={{ backgroundColor: activePlayer?.color }}
+        >
+          {AVATARS.find(a => a.id === activePlayer?.avatarId)?.emoji || '🦁'}
+        </span>
+        <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-black uppercase tracking-widest">{category.name}</p>
           <h2 className="line-clamp-2 break-words text-xl font-black leading-tight">Question pour {activePlayer?.name}</h2>
         </div>

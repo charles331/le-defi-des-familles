@@ -136,6 +136,16 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/**
+ * Couleur d'ambiance d'un joueur. Le serveur accepte tout hexadécimal : un noir ne se
+ * verrait pas, un blanc éblouirait la table. Les deux retombent sur l'ardoise neutre.
+ */
+export function ambientColor(value: unknown): string {
+  const color = safeCssColor(value);
+  const light = luminance(color);
+  return light < 0.15 || light > 0.85 ? FALLBACK_PLAYER_COLOR : color;
+}
+
 /** Blend `hex` towards black by `amount` (0 → unchanged, 1 → black). */
 export function shade(hex: string, amount: number): string {
   const { r, g, b } = parseHex(hex);

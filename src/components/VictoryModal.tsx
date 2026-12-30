@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { GameState } from '../types';
+import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
 import { soundManager } from '../utils/sound';
 import { Trophy, Crown, Sparkles, RotateCcw, Home } from 'lucide-react';
@@ -51,7 +52,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   });
 
   return (
-    <div className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 bg-slate-950 animate-fadeIn ${gameState.isTableScreen ? 'tablet-ui' : ''}`}>
+    <div className={`fixed inset-0 isolate z-50 flex items-start justify-center overflow-y-auto p-4 bg-slate-950 animate-fadeIn ${gameState.isTableScreen ? 'tablet-ui' : ''}`}>
+      <TurnBackdrop player={winner} />
       <div className="relative my-auto w-full max-w-lg bg-slate-900 border-4 border-amber-500 rounded-3xl p-6 shadow-2xl text-white text-center space-y-6">
         
         {/* Crown & Trophy Header */}

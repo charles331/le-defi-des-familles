@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Crown, Dices, Hourglass, SkipForward, Smartphone, Timer, Trophy } from 'lucide-react';
 import { FirstPlayerRoll, GameState } from '../types';
+import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
 import { useFitZoom } from '../utils/useFitZoom';
 import { Dice3D } from './Dice3D';
@@ -251,6 +252,7 @@ export const FirstPlayerDraw: React.FC<FirstPlayerDrawProps> = ({
 
   return (
     <div ref={boxRef} className={`flex w-full flex-1 items-start justify-center p-3 sm:p-5 ${isTableScreen ? 'min-h-0 overflow-y-auto' : ''}`}>
+      <TurnBackdrop player={winner} />
       <div ref={contentRef} className={isTableScreen ? 'grid w-full content-start gap-4 landscape:grid-cols-2' : 'w-full max-w-lg space-y-4'}>
         {/* ------------------------------------------------------------- règle */}
         <div className="rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-950/60 to-slate-900 p-4 text-center shadow-2xl">

@@ -711,19 +711,18 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   };
 
   return (
-    <section className={`relative flex w-full flex-col items-center gap-3 overflow-hidden bg-slate-950 ${
-      isTableScreen ? 'rounded-[28px]' : 'rounded-3xl border border-slate-800 p-2 shadow-2xl sm:p-4'
+    <section className={`relative flex w-full flex-col items-center gap-3 overflow-hidden ${
+      isTableScreen ? 'rounded-[28px]' : 'rounded-3xl sm:p-2'
     }`}>
-      {/* Ambient glow */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.10),_transparent_60%)]" />
-
+      {/* Pas de fond ici : c'est la couleur du joueur (`TurnBackdrop`) qu'on voit autour
+          du plateau. Tout texte se pose donc sur un panneau sombre. */}
       <p className="sr-only" aria-live="polite">
         Tour de {activePlayer?.name}. {phaseHint()}.
       </p>
 
       {/* ------------------------------------------------------------ status bar */}
       {!isTableScreen && (
-      <header className="z-10 flex w-full items-center justify-between gap-2 px-1">
+      <header className="z-10 flex w-full items-center justify-between gap-2 rounded-3xl bg-slate-950/85 p-1.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <motion.div
             key={activePlayer?.id}
@@ -793,7 +792,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           moment du lancer, tout se passe sur le plateau, et la page est d'autant
           plus courte. */}
       {!isTableScreen && (dockMode === 'move' || dockMode === 'question') && (
-      <div className="z-10 flex min-h-[92px] w-full items-center justify-center rounded-3xl border border-slate-800 bg-slate-900/80 p-3 shadow-xl backdrop-blur-sm">
+      <div className="z-10 flex min-h-[92px] w-full items-center justify-center rounded-3xl border border-slate-800 bg-slate-900 p-3 shadow-xl">
         <AnimatePresence mode="wait" initial={false}>
           {/* Choose a destination */}
           {dockMode === 'move' && (
@@ -922,7 +921,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       {/* ---------------------------------------------------------- board stage */}
       <div
         ref={boardBoxRef}
-        className={`relative z-10 aspect-square w-full overflow-hidden rounded-[28px] bg-slate-950 ${isTableScreen ? '' : 'max-w-[680px] border border-slate-800/80'}`}
+        className={`relative z-10 aspect-square w-full overflow-hidden rounded-[28px] ${isTableScreen ? '' : 'max-w-[680px]'}`}
       >
         <motion.div
           className="absolute inset-0 origin-center"
@@ -1193,7 +1192,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               {!isRollingLocally && !hasRequestedRoll && showingResultPause === null && (
                 <span
                   className={`pointer-events-none absolute bottom-0.5 right-2 whitespace-nowrap text-right font-black leading-none text-amber-300 ${isTableScreen ? 'text-base' : 'text-xs'}`}
-                  style={{ textShadow: '0 1px 3px rgba(2, 6, 23, 0.95)' }}
+                  // Contour net : le texte est posé à même la couleur du joueur, jaune comprise.
+                  style={{ textShadow: '1px 1px 0 #020617, -1px 1px 0 #020617, 1px -1px 0 #020617, -1px -1px 0 #020617, 0 1px 5px #020617' }}
                 >
                   {isMyTurn ? 'Glissez le dé' : activePlayer?.name}
                 </span>
@@ -1319,8 +1319,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               key={player.id}
               className={`flex min-w-[58%] shrink-0 snap-start items-center justify-between gap-2 rounded-2xl border p-2.5 transition-all sm:min-w-0 ${
                 isActive
-                  ? 'border-amber-500 bg-slate-800/90 shadow-lg ring-2 ring-amber-500/40'
-                  : 'border-slate-800 bg-slate-900/60 opacity-80'
+                  ? 'border-amber-500 bg-slate-800 shadow-lg ring-2 ring-amber-500/40'
+                  : 'border-slate-800 bg-slate-900'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -1364,7 +1364,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
 
       {/* --------------------------------------------------------------- legend */}
       <div className="no-scrollbar z-10 flex w-full items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold">
-        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-yellow-400/70 bg-slate-900/80 px-2 py-1">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-yellow-400/70 bg-slate-900 px-2 py-1">
           <svg viewBox="-24 -24 48 48" className="h-5 w-5" aria-hidden="true">
             <CamembertBadge x={0} y={0} color="#EF4444" />
           </svg>
@@ -1376,7 +1376,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           return (
             <div
               key={`legend_${categoryId}`}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-2 py-1"
+              className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2 py-1"
             >
               <span
                 className="flex h-4 w-4 items-center justify-center rounded-full"
@@ -1388,13 +1388,13 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             </div>
           );
         })}
-        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-2 py-1">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2 py-1">
           <span className="flex h-4 w-4 items-center justify-center rounded-full bg-cyan-500">
             <RefreshCw size={10} color="#0B1120" strokeWidth={3} />
           </span>
           <span className="whitespace-nowrap text-slate-300">Re-lance</span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 px-2 py-1">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2 py-1">
           <span className="flex h-4 w-4 items-center justify-center rounded-full bg-pink-500">
             <Gift size={10} color="#FFFFFF" strokeWidth={3} />
           </span>

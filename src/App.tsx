@@ -12,6 +12,7 @@ import {
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
+import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
@@ -516,7 +517,7 @@ export default function App() {
       />
     );
     return (
-      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} bg-slate-950 text-slate-100 flex flex-col`}>
+      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} isolate bg-slate-950 text-slate-100 flex flex-col`}>
         {seatRequestLayer}
         {!isTableScreen && drawHeader}
         <React.Suspense
@@ -542,11 +543,14 @@ export default function App() {
     );
   }
 
+  const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
+
   // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
   // recouvrent, et aucune commande de jeu n'y est montée.
   if (isTableScreen) {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+      <div className="isolate flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+        <TurnBackdrop player={activePlayer} />
         {seatRequestLayer}
         <React.Suspense
           fallback={
@@ -584,7 +588,6 @@ export default function App() {
     );
   }
 
-  const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
   const isMyTurn = activePlayer?.id === currentUserId || gameState.settings.isLocalMode || (activePlayer?.id?.startsWith('local_') ?? false);
   // Once a full-screen card covers the board there is no reason to keep its
   // SVG filters, Motion animations and pawn effects mounted underneath it.
@@ -596,7 +599,8 @@ export default function App() {
   const readAloud = isCardReadAloud(gameState.settings);
 
   const gameContent = (
-    <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
+    <div className="isolate min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
+      <TurnBackdrop player={activePlayer} />
       {seatRequestLayer}
       {/* Top Header Controls */}
       <InGameHeader

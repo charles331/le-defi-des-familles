@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { TurnBackdrop } from './TurnBackdrop';
+import { AVATARS } from '../data/avatars';
 import { ActiveQuestionBonus, BonusType, Question, Player, CategoryId } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
@@ -382,7 +384,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-slate-950 animate-fadeIn sm:items-center sm:p-4">
+    <div className="fixed inset-0 isolate z-50 flex justify-center bg-slate-950 animate-fadeIn sm:items-center sm:p-4">
+      <TurnBackdrop player={activePlayer} />
       {showLocalReaderGate && (
         <div className="absolute inset-0 z-20 flex items-start justify-center overflow-y-auto bg-slate-950/95 p-4">
           <div className="my-auto w-full max-w-md space-y-4 rounded-3xl border-2 border-amber-500/50 bg-slate-900 p-5 text-center shadow-2xl">
@@ -410,7 +413,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           the action bar stay put while only the question area scrolls, so the
           options and the validate button are always reachable — the card used to
           overflow a 667 px iPhone with no way to scroll to its bottom. */}
-      <div role="dialog" aria-modal="true" aria-label={`Question pour ${activePlayer.name}`} className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-4 sm:border-slate-200 sm:shadow-2xl dark:sm:border-slate-800">
+      <div role="dialog" aria-modal="true" aria-label={`Question pour ${activePlayer.name}`} className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden border-4 border-t-0 bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-t-4 sm:shadow-2xl" style={{ borderColor: category.color }}>
 
         {/* La carte recouvre le bandeau de pause : sans rappel ici, on validait une
             réponse que le serveur ignorait, sans savoir pourquoi. */}
@@ -438,7 +441,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           style={{ backgroundColor: category.color }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-xl">💡</span>
+            {/* La carte porte la couleur de la catégorie ; la pastille, celle du joueur. */}
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-white text-lg"
+              style={{ backgroundColor: activePlayer.color }}
+              aria-hidden="true"
+            >
+              {AVATARS.find(a => a.id === activePlayer.avatarId)?.emoji || '🦁'}
+            </span>
             <div className="min-w-0">
               <p className="truncate text-[11px] font-black uppercase tracking-widest">
                 {category.name}
