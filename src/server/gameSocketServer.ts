@@ -650,7 +650,7 @@ export function attachGameSocketServer(
 
       const hostPlayer: Player = isTablet ? createTableSeat(socket.id) : {
         id: socket.id,
-        name: profile.name ?? 'Organisateur',
+        name: profile.name ?? 'Hôte Famille',
         avatarId: profile.avatarId,
         color: profile.color,
         difficulty: profile.difficulty,
