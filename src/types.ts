@@ -133,6 +133,12 @@ export interface GameSettings {
   /** Thèmes IA actifs pendant la partie : leurs cartes sortent régulièrement. */
   customThemePackNames?: string[];
   isLocalMode?: boolean; // pass & play on single device
+  /**
+   * Un écran sans joueur, posé au milieu de la table, organise la partie et montre
+   * le plateau ; chacun joue sur son téléphone (`src/server/tableScreen.ts`). Fixé
+   * à la création du salon.
+   */
+  isTabletMode?: boolean;
   isReaderMode?: boolean; // Card Reader Mode: another player reads the card out loud
   enableLiveCamera?: boolean; // Live camera & mic spotlight during question turn
   /** Variante facultative : les cases Surprise donnent des bonus à conserver. */
@@ -198,6 +204,13 @@ export interface GameState {
   boardCategories?: CategoryId[];
   roomCode: string;
   phase: GamePhase;
+  /**
+   * Vrai dans la seule vue envoyée à la tablette du mode tablette. Posé par le
+   * serveur à chaque envoi (`gameStateView.ts`), jamais rangé dans la partie : un
+   * écran qui le déduirait de son identifiant se tromperait le temps d'une
+   * reconnexion, où le téléphone d'un joueur n'est encore dans aucune liste.
+   */
+  isTableScreen?: boolean;
   /**
    * Le lecteur de la carte en cours, fixé quand elle est tirée (`turnRoles.ts`).
    * Absent hors d'une carte : le rôle se déduit alors de l'ordre de la table.

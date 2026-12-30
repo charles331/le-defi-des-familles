@@ -167,7 +167,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
             selectionComplete ? 'text-slate-500 dark:text-slate-400' : 'text-amber-600 dark:text-amber-400'
           }`}>
             {!isHost
-              ? 'Sélection de l’hôte'
+              ? 'Sélection de l’organisateur'
               : selectionComplete
                 ? 'Retirez-en une pour en changer'
                 : `Il en manque ${BOARD_CATEGORY_COUNT - selectedCount}`}
@@ -380,7 +380,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
               : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300'
           }`}
         >
-          {settings.enableLiveCamera ? 'CAMÉRA ACTIVÉE 📹' : 'DESACTIVÉE 🔒'}
+          {settings.enableLiveCamera ? 'CAMÉRA ACTIVÉE 📹' : 'DÉSACTIVÉE 🔒'}
         </button>
       </div>
 

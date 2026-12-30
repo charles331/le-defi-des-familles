@@ -17,6 +17,7 @@ import { rollDie } from './diceThrow';
 import { createGameStateView, isDesignatedReader } from './gameStateView';
 import { judgeAnswer } from './answerRules';
 import { describeRecoveredSeat, mergeSeatInto, normalizeSeatName } from './seats';
+import { createTableSeat, isTableDeserted, isTableScreenSocket } from './tableScreen';
 import {
   REFUSED_RECENTLY,
   recordRefusal,
@@ -338,7 +339,15 @@ export function attachGameSocketServer(
       // départager ceux qui restent.
       purgeFirstPlayerRoll(room.gameState, socketId);
       settleFirstPlayerDraw(room.gameState);
+      returnDesertedTableToLobby(room);
     }
+  }
+
+  /** Plus aucun joueur devant la tablette : la table revient au salon. */
+  function returnDesertedTableToLobby(room: Room): void {
+    if (!isTableDeserted(room.gameState)) return;
+    resetGameForNewRound(room.gameState);
+    room.gameState.phase = 'lobby';
   }
 
   function leaveAllRoomsForSocket(socketId: string, reason: string): void {
@@ -442,11 +451,17 @@ export function attachGameSocketServer(
     socket: Socket,
     profile: { name: string | null; avatarId: string; color: string; difficulty: Player['difficulty'] },
   ): void {
+    // Devant la tablette, tous les pions se regardent sur le même plateau : deux
+    // joueurs arrivés avec le profil par défaut y étaient indiscernables.
+    const usedColors = new Set(room.gameState.players.map(player => player.color.toLowerCase()));
+    const color = room.settings.isTabletMode && usedColors.has(profile.color.toLowerCase())
+      ? PLAYER_COLORS.find(candidate => !usedColors.has(candidate.toLowerCase())) ?? profile.color
+      : profile.color;
     const newPlayer: Player = {
       id: socket.id,
       name: profile.name ?? `Joueur ${room.gameState.players.length + 1}`,
       avatarId: profile.avatarId,
-      color: profile.color,
+      color,
       difficulty: profile.difficulty,
       wedges: [],
       currentTileId: 0,
@@ -630,9 +645,10 @@ export function attachGameSocketServer(
       const roomCode = generateRoomCode(code => rooms.has(code));
       const requestedSettings = sanitizeSettings(data.settings);
       const isLocal = requestedSettings.isLocalMode === true;
+      const isTablet = requestedSettings.isTabletMode === true;
       const profile = sanitizePlayerProfile(data.player, { avatarId: 'lion', color: '#EF4444', difficulty: 'adulte' });
 
-      const hostPlayer: Player = {
+      const hostPlayer: Player = isTablet ? createTableSeat(socket.id) : {
         id: socket.id,
         name: profile.name ?? 'Hôte Famille',
         avatarId: profile.avatarId,
@@ -663,7 +679,8 @@ export function attachGameSocketServer(
         roomCode,
         phase: 'lobby',
         settings: initialSettings,
-        players: [hostPlayer],
+        // La tablette organise sans jouer : la table attend ses joueurs.
+        players: isTablet ? [] : [hostPlayer],
         activePlayerIndex: 0,
         diceValue: null,
         diceThrow: null,
@@ -719,7 +736,11 @@ export function attachGameSocketServer(
         return socket.emit('reconnect-failed', { message: 'Salon expiré ou introuvable.' });
       }
 
-      const player = room.gameState.players.find(p => p.id === data.playerId);
+      // La tablette n'a pas de siège à retrouver dans la partie : son jeton
+      // d'organisateur suffit, et se vérifie comme celui d'un joueur.
+      const player = isTableScreenSocket(room.settings, data.playerId, room.hostSocketId)
+        ? createTableSeat(data.playerId)
+        : room.gameState.players.find(p => p.id === data.playerId);
       const expectedSessionToken = room.reconnectTokens.get(data.playerId);
       if (!player || !expectedSessionToken || !safeTokenEquals(data.sessionToken, expectedSessionToken)) {
         return socket.emit('reconnect-failed', { message: 'Joueur non trouvé dans ce salon.' });
@@ -767,7 +788,7 @@ export function attachGameSocketServer(
 
       if (!room) {
         if (recordUnknownRoomCode()) return;
-        return socket.emit('error-msg', 'Salon introuvable. Vérifiez le code de la salle privée.');
+        return socket.emit('error-msg', 'Salon introuvable. Vérifiez le code du salon.');
       }
       // Rejoindre deux fois créait un second joueur au même identifiant de
       // socket — douze, en insistant — que plus rien ne départageait.
@@ -973,6 +994,7 @@ export function attachGameSocketServer(
       }
 
       room.gameState.lastTurnEventMessage = `${removedName} a quitté la partie.`;
+      returnDesertedTableToLobby(room);
       emitGameState(room);
       persist();
       console.log(`[Room] ${removedName} retiré du salon ${room.code} par l'organisateur`);
@@ -1072,7 +1094,16 @@ export function attachGameSocketServer(
       // inconnue faisait planter le rendu du plateau. Rien de tout cela n'est
       // atteignable depuis l'interface — c'est précisément pourquoi personne ne s'en
       // apercevrait.
-      room.settings = { ...room.settings, ...sanitizeSettings(data.settings) };
+      // Le mode tablette se décide à la création : l'activer ensuite laisserait
+      // l'organisateur assis à la table, le couper y laisserait la tablette sans
+      // siège. Écarté avant la validation, qui couperait sinon le mode local.
+      // Celui-ci n'a pas davantage de sens devant une tablette.
+      const requested: unknown = isPlainObject(data.settings)
+        ? { ...data.settings, isTabletMode: undefined }
+        : data.settings;
+      const changes = sanitizeSettings(requested);
+      if (room.settings.isTabletMode) delete changes.isLocalMode;
+      room.settings = { ...room.settings, ...changes };
       room.gameState.settings = room.settings;
 
       emitGameState(room);
@@ -1146,8 +1177,8 @@ export function attachGameSocketServer(
       const room = getRoom(data.roomCode, socket.id);
       if (!room || room.hostSocketId !== socket.id) return;
 
-      if (room.gameState.players.length < 1) {
-        return socket.emit('error-msg', 'Il faut au moins 1 joueur pour commencer.');
+      if (!room.gameState.players.some(player => player.isConnected)) {
+        return socket.emit('error-msg', 'Il faut au moins 1 joueur connecté pour commencer.');
       }
 
       if (!room.settings.isLocalMode) {
@@ -1275,7 +1306,8 @@ export function attachGameSocketServer(
       if (activePlayer.id === socketId) return true;
 
       // Local pass-and-play player, room host, or single-player room host
-      if (room.hostSocketId === socketId) {
+      // La tablette organise mais ne joue pour personne, même devant un joueur seul.
+      if (room.hostSocketId === socketId && !room.settings.isTabletMode) {
         if (room.settings.isLocalMode || activePlayer.id.startsWith('local_') || room.gameState.players.length === 1) {
           return true;
         }

@@ -64,7 +64,6 @@ interface StoredRoom {
 
 interface StoredFile {
   version: 1;
-  savedAt: number;
   rooms: StoredRoom[];
 }
 
@@ -99,7 +98,6 @@ function warnOnce(message: string, error: unknown): void {
 function serialize(rooms: Map<string, PersistableRoom>): string {
   const payload: StoredFile = {
     version: 1,
-    savedAt: Date.now(),
     rooms: [...rooms.values()].map((room) => {
       const { questionsPool, ...gameState } = room.gameState;
       return {

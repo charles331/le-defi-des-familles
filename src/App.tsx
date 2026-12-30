@@ -11,13 +11,15 @@ import {
 } from './types';
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
 import { BOARD_PRESETS } from './data/boards';
-import { Lobby } from './components/Lobby';
+import { Lobby, RoomMode } from './components/Lobby';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
+import { OfflineBanner } from './components/OfflineBanner';
+import { useWakeLock } from './utils/wakeLock';
 import { questionRevealDelayMs, usePrefersReducedMotion } from './utils/motion';
 
 const VictoryModal = React.lazy(() =>
@@ -31,6 +33,9 @@ const LiveCameraProvider = React.lazy(() =>
 );
 const GameCanvasBoard = React.lazy(() =>
   import('./components/GameCanvasBoard').then(module => ({ default: module.GameCanvasBoard }))
+);
+const TableScreen = React.lazy(() =>
+  import('./components/TableScreen').then(module => ({ default: module.TableScreen }))
 );
 const QuestionModal = React.lazy(() =>
   import('./components/QuestionModal').then(module => ({ default: module.QuestionModal }))
@@ -53,6 +58,11 @@ export default function App() {
   // le temps que la table voie qui commence et pourquoi.
   const [showDrawResult, setShowDrawResult] = useState<boolean>(false);
   const wasDrawingRef = useRef<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(false);
+
+  // La tablette du milieu de table organise sans jouer ; le serveur le dit.
+  const isTableScreen = gameState?.isTableScreen === true;
+  useWakeLock(isTableScreen);
 
   // Hold the question card back until the 3D pawn has actually hopped onto the
   // destination tile. The delay tracks the dice value, since a 6 takes longer
@@ -86,14 +96,19 @@ export default function App() {
     }
 
     if (wasDrawingRef.current && gameState?.firstPlayerDraw?.winnerId) {
-      wasDrawingRef.current = false;
       setShowDrawResult(true);
-      const timer = setTimeout(() => setShowDrawResult(false), 7000);
-      return () => clearTimeout(timer);
     }
-
     wasDrawingRef.current = false;
   }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId]);
+
+  // Le délai vit dans son propre effet : attaché à la phase, un premier joueur qui
+  // lançait le dé dans les sept secondes annulait la minuterie, et l'écran du
+  // tirage restait là jusqu'à ce qu'on le ferme à la main.
+  useEffect(() => {
+    if (!showDrawResult) return;
+    const timer = setTimeout(() => setShowDrawResult(false), 7000);
+    return () => clearTimeout(timer);
+  }, [showDrawResult]);
 
   // Extract URL parameter for join link
   const urlParams = new URLSearchParams(window.location.search);
@@ -114,6 +129,28 @@ export default function App() {
     localStorage.removeItem('tp_fam_session');
     window.history.replaceState(null, '', window.location.pathname);
   };
+
+  // Une seconde de grâce : une coupure plus courte se rétablit sans que personne
+  // ait besoin de l'apprendre.
+  useEffect(() => {
+    if (!socket) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleDisconnect = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setIsOffline(true), 1000);
+    };
+    const handleConnect = () => {
+      clearTimeout(timer);
+      setIsOffline(false);
+    };
+    socket.on('disconnect', handleDisconnect);
+    socket.on('connect', handleConnect);
+    return () => {
+      clearTimeout(timer);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('connect', handleConnect);
+    };
+  }, [socket]);
 
   // Initialize Socket.IO connection
   useEffect(() => {
@@ -242,11 +279,11 @@ export default function App() {
   }, []);
 
   // Handlers
-  const handleCreateRoom = (playerData: Partial<Player>, isLocal: boolean) => {
+  const handleCreateRoom = (playerData: Partial<Player>, mode: RoomMode) => {
     if (socket) {
       socket.emit('create-room', {
         player: playerData,
-        settings: { isLocalMode: isLocal }
+        settings: { isLocalMode: mode === 'local', isTabletMode: mode === 'tablet' }
       });
     }
   };
@@ -423,6 +460,7 @@ export default function App() {
     <>
       <SeatRequestBanner requests={seatRequests} onAnswer={handleAnswerSeatRequest} />
       <SeatRequestWaiting pending={pendingSeatRequest} onCancel={handleCancelSeatRequest} />
+      <OfflineBanner visible={isOffline} />
     </>
   );
 
@@ -451,13 +489,15 @@ export default function App() {
     );
   }
 
-  const isHostPlayer = gameState.players.find(player => player.id === currentUserId)?.isHost ?? false;
+  const isHostPlayer = isTableScreen || (gameState.players.find(player => player.id === currentUserId)?.isHost ?? false);
 
   // Tirage du premier joueur : plateau et questions n'ont rien à faire à l'écran
   // tant que la table ne sait pas qui ouvre la partie.
-  if (gameState.phase === 'first_player_roll' || showDrawResult) {
+  // Personne ne touche la tablette : elle revient au plateau dès que le dé part.
+  const showsDrawVerdict = showDrawResult && !(isTableScreen && gameState.phase !== 'rolling');
+  if (gameState.phase === 'first_player_roll' || showsDrawVerdict) {
     return (
-      <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col">
+      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} bg-slate-950 text-slate-100 flex flex-col`}>
         {seatRequestLayer}
         <InGameHeader
           gameState={gameState}
@@ -479,8 +519,45 @@ export default function App() {
             onRollFirstPlayer={handleRollFirstPlayer}
             onEndDraw={handleEndFirstPlayerDraw}
             onContinue={() => setShowDrawResult(false)}
+            isTableScreen={isTableScreen}
           />
         </React.Suspense>
+      </div>
+    );
+  }
+
+  // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
+  // recouvrent, et aucune commande de jeu n'y est montée.
+  if (isTableScreen) {
+    return (
+      <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+        {seatRequestLayer}
+        <InGameHeader
+          gameState={gameState}
+          onLeaveGame={handleLeaveGame}
+          onTogglePause={handleTogglePause}
+          isHost
+          onRemovePlayer={handleRemovePlayer}
+          onMergePlayer={handleMergePlayer}
+        />
+        <React.Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
+              Préparation du plateau…
+            </div>
+          }
+        >
+          <TableScreen gameState={gameState} isCardVisible={showQuestionModal} />
+          {gameState.phase === 'game_over' && (
+            <VictoryModal
+              gameState={gameState}
+              onPlayAgain={handleStartGame}
+              onReturnToLobby={handleReturnToLobby}
+              isHost
+            />
+          )}
+        </React.Suspense>
+        <LiveChat emojiEvent={emojiEvent} />
       </div>
     );
   }
@@ -555,6 +632,9 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
+            isCardOnTable={gameState.settings.isTabletMode === true}
+            isPaused={gameState.isPaused === true}
+            onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
@@ -585,6 +665,9 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
+            isCardOnTable={gameState.settings.isTabletMode === true}
+            isPaused={gameState.isPaused === true}
+            onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}

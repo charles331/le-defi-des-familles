@@ -173,6 +173,12 @@ test('une description WebRTC tient largement dans un message', () => {
 test('un code de salon garde sa forme, quatre ou six caractères', () => {
   assert.equal(normalizeRoomCode(' fam-abcd '), 'FAM-ABCD');
   assert.equal(normalizeRoomCode('FAM-ABCDEF'), 'FAM-ABCDEF');
+  for (const typed of ['ABCDEF', 'famabcdef', 'FAM ABC DEF', 'fam – abcdef']) {
+    assert.equal(normalizeRoomCode(typed), 'FAM-ABCDEF', `« ${typed} » désigne le même salon`);
+  }
+  // « FAM » fait partie de l'alphabet : un code peut commencer par ces lettres.
+  assert.equal(normalizeRoomCode('FAMABC'), 'FAM-FAMABC');
+  assert.equal(normalizeRoomCode('FAM-FAMABC'), 'FAM-FAMABC');
   assert.equal(normalizeRoomCode('FAM-ABC'), null);
   assert.equal(normalizeRoomCode('FAM-ABCDEFG'), null);
   // I, O, 0 et 1 ne sont jamais tirés : un code qui en contient est faux.

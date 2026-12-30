@@ -250,6 +250,12 @@ Points de vigilance connus :
   `evaluating`). Passer de l'une à l'autre remonte le composant et réinitialise son
   état local : ce qui doit survivre au changement de phase appartient à l'état
   serveur, pas à un `useState`.
+- **L'organisateur n'est pas toujours un joueur.** En mode tablette (ADR 0010),
+  l'appareil qui crée le salon est l'écran posé au milieu de la table : il est dans
+  `room.sockets` et `hostSocketId`, jamais dans `gameState.players`. Ne pas chercher
+  l'organisateur parmi les joueurs, ni lui accorder une action de jeu parce qu'il est
+  organisateur. Côté client, `gameState.isTableScreen` vient du serveur : ne pas le
+  déduire. `gameState.players` peut aussi être vide.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la
   solution aux clients qui ne doivent pas la voir. Toute donnée sensible ajoutée à
   `GameState` doit y être filtrée.

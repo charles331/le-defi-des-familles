@@ -348,10 +348,13 @@ export function sanitizeSettings(raw: unknown): Partial<GameSettings> {
   if (Array.isArray(patch.customThemePackNames)) {
     clean.customThemePackNames = sanitizeThemeNames(patch.customThemePackNames, MAX_ACTIVE_THEME_NAMES);
   }
-  for (const key of ['isLocalMode', 'isReaderMode', 'enableLiveCamera', 'enableBonuses'] as const) {
+  for (const key of ['isLocalMode', 'isTabletMode', 'isReaderMode', 'enableLiveCamera', 'enableBonuses'] as const) {
     const value = bool(patch[key]);
     if (value !== undefined) clean[key] = value;
   }
+  // Les deux modes se contredisent : l'un fait tenir la table sur un appareil que
+  // l'on se passe, l'autre donne un téléphone à chacun.
+  if (clean.isTabletMode) clean.isLocalMode = false;
   return clean;
 }
 

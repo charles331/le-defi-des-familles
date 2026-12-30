@@ -4,7 +4,8 @@ import { soundManager } from '../utils/sound';
 import { REACTION_EMOJIS } from '../config/reactions';
 
 interface LiveChatProps {
-  onSendEmoji: (emoji: string) => void;
+  /** Absent sur la tablette du milieu : elle montre les réactions sans en envoyer. */
+  onSendEmoji?: (emoji: string) => void;
   emojiEvent: EmojiReaction | null;
 }
 
@@ -99,9 +100,10 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
       </div>
 
       {/* Réactions : un bouton replié dans le coin, la palette à la demande */}
+      {onSendEmoji && (
       <div
         ref={paletteRef}
-        className="fixed bottom-3 right-3 z-30 flex items-center justify-end gap-1.5 rounded-full border border-slate-700 bg-slate-900/95 p-1.5 shadow-lg backdrop-blur-sm"
+        className="fixed bottom-3 right-3 z-30 flex max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-end gap-1 rounded-[1.9rem] border border-slate-700 bg-slate-900/95 p-1.5 shadow-lg backdrop-blur-sm"
       >
         {isOpen && REACTION_EMOJIS.map((emoji) => (
           <button
@@ -114,7 +116,8 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
               // elle plutôt que de rester ouverte sur le plateau.
               setIsOpen(false);
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-xl transition-transform hover:scale-125 hover:bg-slate-800 active:scale-90"
+            aria-label={`Réagir avec ${emoji}`}
+            className="flex h-11 w-11 items-center justify-center rounded-full text-xl transition-transform hover:scale-125 hover:bg-slate-800 active:scale-90"
           >
             {emoji}
           </button>
@@ -128,13 +131,14 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Fermer les réactions' : 'Envoyer une réaction'}
           title={isOpen ? 'Fermer les réactions' : 'Envoyer une réaction'}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl transition-transform active:scale-90 ${
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl transition-transform active:scale-90 ${
             isOpen ? 'bg-slate-800 text-slate-300' : 'hover:scale-110 hover:bg-slate-800'
           }`}
         >
           {isOpen ? '✕' : '😄'}
         </button>
       </div>
+      )}
     </>
   );
 };

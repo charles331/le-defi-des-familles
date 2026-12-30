@@ -1,0 +1,238 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+import { io as connect, Socket as ClientSocket } from 'socket.io-client';
+import { reviveStoredRoom } from '../roomStore';
+import { GameSocketServer, Room, attachGameSocketServer } from '../src/server/gameSocketServer';
+import { sanitizeSettings } from '../src/server/inputValidation';
+import type { Question } from '../src/types';
+
+/**
+ * Le mode tablette, éprouvé par de vrais clients : une tablette qui organise sans
+ * jouer, et des téléphones qui jouent. Ce qui compte se passe entre les écrans —
+ * qui peut agir, et qui reçoit la solution.
+ */
+
+let server: GameSocketServer;
+let url = '';
+const rooms = new Map<string, Room>();
+const clients: ClientSocket[] = [];
+
+before(async () => {
+  const httpServer = createServer();
+  server = attachGameSocketServer(httpServer, {
+    rooms,
+    persist: () => {},
+    limits: { maxRoomsPerAddress: 1000, maxCodeFailuresPerAddress: 1000, maxConnectionsPerAddress: 1000 },
+  });
+  await new Promise<void>(resolve => httpServer.listen(0, '127.0.0.1', resolve));
+  url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  for (const socket of clients) socket.disconnect();
+  await server.close();
+});
+
+/** Un appareil, avec le dernier état que le serveur lui a envoyé. */
+async function device() {
+  const socket = connect(url, { transports: ['websocket'], forceNew: true, reconnection: false });
+  clients.push(socket);
+  const seen: { socket: ClientSocket; state: any; error?: string } = { socket, state: null };
+  socket.on('game-state-update', state => { seen.state = state; });
+  socket.on('room-joined', data => { seen.state = data.gameState; });
+  socket.on('room-created', data => { seen.state = data.gameState; });
+  socket.on('error-msg', message => { seen.error = message; });
+  await new Promise<void>(resolve => socket.once('connect', () => resolve()));
+  return seen;
+}
+
+function next<T = any>(socket: ClientSocket, event: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`« ${event} » jamais reçu`)), 1500);
+    socket.once(event, payload => { clearTimeout(timer); resolve(payload); });
+  });
+}
+
+async function until(check: () => unknown, label: string) {
+  for (let i = 0; i < 100; i += 1) {
+    if (check()) return;
+    await new Promise(resolve => setTimeout(resolve, 15));
+  }
+  assert.fail(label);
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 120));
+
+async function table(names: string[], settings: Record<string, unknown> = {}) {
+  const tablet = await device();
+  const created = next(tablet.socket, 'room-created');
+  tablet.socket.emit('create-room', { player: {}, settings: { isTabletMode: true, timerSeconds: 0, ...settings } });
+  const { roomCode, sessionToken, player } = await created;
+  const phones = [];
+  for (const name of names) {
+    const phone = await device();
+    const joined = next(phone.socket, 'room-joined');
+    phone.socket.emit('join-room', { roomCode, player: { name } });
+    await joined;
+    phone.socket.emit('toggle-ready', { roomCode });
+    phones.push(phone);
+  }
+  await until(() => tablet.state.players.length === names.length
+    && tablet.state.players.every((p: any) => p.isReady), 'tous prêts');
+  return { tablet, phones, roomCode, room: rooms.get(roomCode)!, sessionToken, tabletId: player.id };
+}
+
+async function startedTable(names: string[], settings: Record<string, unknown> = {}) {
+  const ctx = await table(names, settings);
+  ctx.tablet.socket.emit('start-game', { roomCode: ctx.roomCode });
+  if (names.length > 1) {
+    await until(() => ctx.tablet.state.phase === 'first_player_roll', 'tirage');
+    for (const phone of ctx.phones) phone.socket.emit('roll-first-player', { roomCode: ctx.roomCode });
+  }
+  await until(() => ctx.tablet.state.phase === 'rolling', 'premier tour');
+  const active = () => ctx.phones.find(p => p.socket.id === ctx.room.gameState.players[ctx.room.gameState.activePlayerIndex].id)!;
+  return { ...ctx, active };
+}
+
+/** Pose le pion devant une question, sans dépendre des cases Relancer ou Surprise. */
+async function reachQuestion(ctx: Awaited<ReturnType<typeof startedTable>>) {
+  for (let i = 0; i < 40 && ctx.room.gameState.phase !== 'question'; i += 1) {
+    ctx.active().socket.emit('roll-dice', { roomCode: ctx.roomCode });
+    await until(() => ctx.room.gameState.phase === 'moving', 'dé lancé');
+    ctx.active().socket.emit('move-player', {
+      roomCode: ctx.roomCode,
+      destinationTileId: ctx.room.gameState.possibleMoves[0],
+    });
+    await until(() => ctx.room.gameState.phase !== 'moving', 'pion posé');
+    await settle();
+  }
+  assert.equal(ctx.room.gameState.phase, 'question');
+}
+
+test('la tablette organise le salon sans y occuper de place de joueur', async () => {
+  const { tablet, phones } = await table(['Léa', 'Tom']);
+  assert.deepEqual(tablet.state.players.map((p: any) => p.name), ['Léa', 'Tom']);
+  assert.ok(tablet.state.players.every((p: any) => !p.isHost));
+  assert.notEqual(tablet.state.players[0].color, tablet.state.players[1].color, 'deux pions distincts');
+  assert.equal(tablet.state.isTableScreen, true);
+  assert.equal(phones[0].state.isTableScreen, undefined, 'un téléphone n’est jamais l’écran de table');
+});
+
+test('une tablette sans aucun joueur ne lance rien', async () => {
+  const { tablet, roomCode, room } = await table([]);
+  tablet.socket.emit('start-game', { roomCode });
+  await until(() => tablet.error, 'refus attendu');
+  assert.equal(room.gameState.phase, 'lobby');
+});
+
+test('la tablette ne joue pour personne, même devant un joueur seul', async () => {
+  const ctx = await startedTable(['Léa'], { enableBonuses: false });
+  ctx.tablet.socket.emit('roll-dice', { roomCode: ctx.roomCode });
+  await settle();
+  assert.equal(ctx.room.gameState.phase, 'rolling', 'le dé ne part que du téléphone');
+
+  await reachQuestion(ctx);
+  ctx.tablet.socket.emit('submit-answer', { roomCode: ctx.roomCode, optionIndex: 0 });
+  ctx.tablet.socket.emit('next-turn', { roomCode: ctx.roomCode });
+  await settle();
+  assert.equal(ctx.room.gameState.phase, 'question', 'la réponse ne vient que du téléphone');
+});
+
+test('la solution n’arrive sur la tablette qu’une fois la réponse donnée', async () => {
+  for (const isReaderMode of [true, false]) {
+    const ctx = await startedTable(['Léa', 'Tom'], { isReaderMode, enableBonuses: false });
+    await reachQuestion(ctx);
+    // Un QCM connu : le tirage peut servir une carte ouverte, que seul le lecteur juge.
+    ctx.room.gameState.currentQuestion = {
+      id: 'q', categoryId: 'histoire', difficulty: 'adulte', question: 'Laquelle ?',
+      options: ['a', 'b', 'c', 'd'], correctAnswerIndex: 2, explanation: 'Parce que c.',
+    } as Question;
+    server.emitGameState(ctx.room);
+    await until(() => ctx.tablet.state.currentQuestion?.id === 'q', 'carte reçue');
+
+    const card = ctx.tablet.state.currentQuestion;
+    assert.equal(card.question, 'Laquelle ?');
+    assert.equal(card.options.length, 4);
+    for (const secret of ['correctAnswerIndex', 'explanation', 'answer']) {
+      assert.ok(!(secret in card), `« ${secret} » ne doit pas partir vers la tablette`);
+    }
+
+    ctx.active().socket.emit('submit-answer', { roomCode: ctx.roomCode, optionIndex: 1 });
+    await until(() => ctx.tablet.state.phase === 'evaluating', 'réponse jugée');
+    assert.equal(ctx.tablet.state.currentQuestion.correctAnswerIndex, 2);
+  }
+});
+
+test('la tablette rechargée retrouve l’organisation avec son jeton, et lui seul', async () => {
+  const { tablet, roomCode, sessionToken, tabletId, room } = await table(['Léa']);
+  tablet.socket.disconnect();
+  await until(() => room.hostDisconnectedAt !== null, 'coupure vue');
+
+  const intruder = await device();
+  const refused = next(intruder.socket, 'reconnect-failed');
+  intruder.socket.emit('reconnect-session', { roomCode, playerId: tabletId, sessionToken: 'faux' });
+  await refused;
+
+  const back = await device();
+  const joined = next(back.socket, 'room-joined');
+  back.socket.emit('reconnect-session', { roomCode, playerId: tabletId, sessionToken });
+  const data = await joined;
+  assert.equal(data.gameState.isTableScreen, true);
+  assert.ok(data.generationToken, 'elle reste l’organisatrice');
+  assert.equal(room.hostSocketId, back.socket.id);
+  assert.deepEqual(room.gameState.players.map(p => p.name), ['Léa'], 'aucun joueur n’apparaît');
+});
+
+test('le mode ne se change pas après coup, et exclut le mode local', async () => {
+  const { tablet, roomCode, room } = await table(['Léa']);
+  tablet.socket.emit('update-settings', { roomCode, settings: { isTabletMode: false, isLocalMode: true, wedgesToWin: 4 } });
+  await until(() => room.settings.wedgesToWin === 4, 'réglage pris');
+  assert.equal(room.settings.isTabletMode, true);
+  assert.equal(room.settings.isLocalMode, false);
+
+  const host = await device();
+  const created = next(host.socket, 'room-created');
+  host.socket.emit('create-room', { player: { name: 'Charles' }, settings: {} });
+  const other = rooms.get((await created).roomCode)!;
+  host.socket.emit('update-settings', { roomCode: other.code, settings: { isTabletMode: true, wedgesToWin: 4 } });
+  await until(() => other.settings.wedgesToWin === 4, 'réglage pris');
+  assert.ok(!other.settings.isTabletMode, 'un organisateur assis reste un joueur');
+
+  const local = await device();
+  const localCreated = next(local.socket, 'room-created');
+  local.socket.emit('create-room', { player: { name: 'Mamie' }, settings: { isLocalMode: true } });
+  const localRoom = rooms.get((await localCreated).roomCode)!;
+  local.socket.emit('update-settings', { roomCode: localRoom.code, settings: { isTabletMode: true, wedgesToWin: 4 } });
+  await until(() => localRoom.settings.wedgesToWin === 4, 'réglage pris');
+  assert.equal(localRoom.settings.isLocalMode, true, 'le mode local n’est pas coupé au passage');
+
+  assert.equal(sanitizeSettings({ isTabletMode: true, isLocalMode: true }).isLocalMode, false);
+});
+
+test('la table désertée par ses joueurs revient au salon au lieu de planter', async () => {
+  const byLeaving = await startedTable(['Léa']);
+  byLeaving.phones[0].socket.emit('leave-room', { roomCode: byLeaving.roomCode });
+  await until(() => byLeaving.tablet.state.phase === 'lobby', 'retour au salon');
+  assert.equal(byLeaving.tablet.state.players.length, 0);
+
+  const byRemoval = await startedTable(['Tom']);
+  byRemoval.tablet.socket.emit('remove-player', { roomCode: byRemoval.roomCode, playerId: byRemoval.phones[0].socket.id });
+  await until(() => byRemoval.tablet.state.phase === 'lobby', 'retour au salon');
+});
+
+test('le mode survit à une sauvegarde relue du disque', async () => {
+  const { room, sessionToken, tabletId } = await table(['Léa']);
+  const stored = JSON.parse(JSON.stringify({
+    ...room,
+    sockets: undefined,
+    reconnectTokens: Object.fromEntries(room.reconnectTokens),
+    gameState: { ...room.gameState, questionsPool: undefined },
+  }));
+  const revived = reviveStoredRoom(stored, [], values => values, Date.now());
+  assert.ok(revived && revived !== 'expired');
+  assert.equal(revived.settings.isTabletMode, true);
+  assert.equal(revived.hostSocketId, tabletId);
+  assert.equal(revived.reconnectTokens.get(tabletId), sessionToken);
+});

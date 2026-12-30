@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { GameState, GameSettings, Player, DifficultyLevel } from '../types';
 import { AvatarPicker } from './AvatarPicker';
+import { DifficultyChoice } from './DifficultyChoice';
+import { QrCode } from './QrCode';
 import { soundManager } from '../utils/sound';
 import { AVATARS } from '../data/avatars';
 import { BOARD_CATEGORY_COUNT, BOARD_PRESETS } from '../data/boards';
@@ -15,7 +17,7 @@ import {
 } from '../utils/profileStorage';
 import { 
   Users, Play, Plus, Copy, Check, Sparkles, Smartphone, Globe, Shield, 
-  Crown, Wand2, QrCode, LogOut, Trash2, SlidersHorizontal, ChevronDown
+  Crown, Wand2, LogOut, Trash2, SlidersHorizontal, ChevronDown, Tablet
 } from 'lucide-react';
 
 const BoardCustomizer = React.lazy(() =>
@@ -28,12 +30,15 @@ const DIFFICULTY_LABEL: Record<DifficultyLevel, string> = {
   adulte: '🏆 Adulte',
 };
 
+/** Comment la table se joue, choisi à la création du salon. */
+export type RoomMode = 'online' | 'local' | 'tablet';
+
 interface LobbyProps {
   gameState: GameState | null;
   currentUserId: string;
   generationToken?: string;
   codeFromUrl?: string | null;
-  onCreateRoom: (playerData: Partial<Player>, isLocal: boolean) => void;
+  onCreateRoom: (playerData: Partial<Player>, mode: RoomMode) => void;
   onJoinRoom: (roomCode: string, playerData: Partial<Player>) => void;
   onAddLocalPlayer: (playerData: Partial<Player>) => void;
   onRemoveLocalPlayer: (playerId: string) => void;
@@ -95,8 +100,12 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [localColor, setLocalColor] = useState('#3B82F6');
   const [localDifficulty, setLocalDifficulty] = useState<DifficultyLevel>('enfant');
 
-  const me = gameState?.players.find(p => p.id === currentUserId) || gameState?.players[0];
-  const isHost = me?.isHost || false;
+  // La tablette du milieu organise sans jouer : aucun joueur n'est « moi » ici.
+  const isTableScreen = gameState?.isTableScreen === true;
+  const me = isTableScreen
+    ? undefined
+    : gameState?.players.find(p => p.id === currentUserId) || gameState?.players[0];
+  const isHost = isTableScreen || me?.isHost || false;
   const connectedPlayers = gameState?.players.filter(p => p.isConnected) || [];
   const readyCount = connectedPlayers.filter(p => p.isReady).length;
   const everyoneReady = connectedPlayers.length > 0 && readyCount === connectedPlayers.length;
@@ -110,7 +119,13 @@ export const Lobby: React.FC<LobbyProps> = ({
     soundManager.playClick();
     saveStoredProfile({ name: playerName, avatarId, color, difficulty });
     setHasSavedProfile(true);
-    onCreateRoom({ name: playerName, avatarId, color, difficulty }, isLocal);
+    onCreateRoom({ name: playerName, avatarId, color, difficulty }, isLocal ? 'local' : 'online');
+  };
+
+  // Pas de prénom ni de profil : la tablette n'est le joueur de personne.
+  const handleCreateTablet = () => {
+    soundManager.playClick();
+    onCreateRoom({}, 'tablet');
   };
 
   const handleJoinSubmit = (e?: React.FormEvent) => {
@@ -168,12 +183,15 @@ export const Lobby: React.FC<LobbyProps> = ({
     onUpdatePlayer(updated);
   };
 
+  const inviteUrl = `${window.location.origin}${window.location.pathname}?code=${gameState?.roomCode ?? ''}`;
+  const missingPlayers = connectedPlayers.filter(p => !p.isReady).map(p => p.name);
+
   const handleCopyInviteLink = () => {
     soundManager.playClick();
-    const url = `${window.location.origin}${window.location.pathname}?code=${gameState?.roomCode}`;
+    const url = inviteUrl;
     if (navigator.share) {
       navigator.share({
-        title: `Rejoins notre partie du ${GAME_NAME} !`,
+        title: `${GAME_NAME} : rejoins notre partie !`,
         text: `Clique sur le lien pour rejoindre directement notre salon privé avec le code ${gameState?.roomCode}`,
         url
       }).catch(() => {
@@ -200,10 +218,12 @@ export const Lobby: React.FC<LobbyProps> = ({
               <Sparkles className="w-4 h-4" /> SALON PRIVÉ FAMILIAL
             </div>
             <h2 className="text-2xl sm:text-3xl font-black">
-              Code de la Salle : <span className="text-amber-400 font-mono tracking-wider">{gameState.roomCode}</span>
+              {isTableScreen
+                ? 'Le plateau est prêt'
+                : <>Code du salon : <span className="text-amber-400 font-mono tracking-wider">{gameState.roomCode}</span></>}
             </h2>
             <p className="text-xs text-slate-300">
-              {gameState.settings.isLocalMode ? '🎮 Mode local — passez l’appareil à chaque tour' : '🌐 Mode en ligne — un appareil par joueur'}
+              {gameState.settings.isLocalMode ? '🎮 Mode local — passez l’appareil à chaque tour' : gameState.settings.isTabletMode ? '📺 Mode tablette — le plateau au milieu, chacun joue sur son téléphone' : '🌐 Mode en ligne — un appareil par joueur'}
             </p>
           </div>
 
@@ -277,6 +297,28 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         )}
 
+        {isTableScreen && (
+          <div className="flex flex-col items-center justify-center gap-6 rounded-3xl border-2 border-amber-500/40 bg-slate-900 p-6 text-center text-white sm:flex-row">
+            <QrCode
+              value={inviteUrl}
+              label="QR code pour rejoindre le salon"
+              className="h-52 w-52 shrink-0 rounded-2xl"
+            />
+            <div>
+              <p className="text-2xl font-black">Scannez avec votre téléphone</p>
+              <p className="mt-3 text-base font-bold text-slate-300">
+                ou ouvrez <strong className="text-white">{window.location.host}</strong>, touchez « Rejoindre » et tapez
+              </p>
+              <p className="my-2 whitespace-nowrap font-mono text-4xl font-black tracking-wider text-amber-400 sm:text-5xl">
+                {gameState.roomCode}
+              </p>
+              <p className="text-sm font-semibold text-slate-400">
+                Cette tablette montre le plateau et ne joue pas. Posez-la au milieu de la table.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           {/* Players List & Avatar Profile Section */}
@@ -284,7 +326,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-lg border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base flex items-center gap-2">
-                  <Users className="w-5 h-5 text-amber-500" /> Joueurs dans la salle ({gameState.players.length})
+                  <Users className="w-5 h-5 text-amber-500" /> Joueurs dans le salon ({gameState.players.length})
                 </h3>
 
                 {gameState.settings.isLocalMode && (
@@ -298,7 +340,12 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
 
               {/* Player Cards */}
-              <div className="space-y-2.5 max-h-64 overflow-y-auto p-1 custom-scrollbar">
+              <div className={`space-y-2.5 overflow-y-auto p-1 custom-scrollbar ${isTableScreen ? '' : 'max-h-64'}`}>
+                {gameState.players.length === 0 && (
+                  <p className="py-6 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
+                    Personne pour l’instant : les joueurs apparaîtront ici.
+                  </p>
+                )}
                 {gameState.players.map((p) => {
                   const avatar = AVATARS.find(a => a.id === p.avatarId) || AVATARS[0];
                   const isMe = p.id === currentUserId;
@@ -356,6 +403,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             {/* Profil compact : mêmes principes que sur l'écran d'accueil. */}
+            {!isTableScreen && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
               <button
                 type="button"
@@ -395,8 +443,9 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </div>
               )}
             </div>
+            )}
 
-            {!gameState.settings.isLocalMode && (
+            {!gameState.settings.isLocalMode && !isTableScreen && (
               <button
                 onClick={() => {
                   soundManager.playClick();
@@ -457,6 +506,12 @@ export const Lobby: React.FC<LobbyProps> = ({
                   {gameState.settings.isLocalMode
                     ? `${gameState.players.length} joueur${gameState.players.length > 1 ? 's' : ''} local${gameState.players.length > 1 ? 'aux' : ''}`
                     : `${readyCount}/${connectedPlayers.length} joueurs prêts`}
+                  {!gameState.settings.isLocalMode && missingPlayers.length > 0 && (
+                    <span className="block text-sm text-amber-500">
+                      On attend {missingPlayers.slice(0, 3).join(', ')}
+                      {missingPlayers.length > 3 ? ` et ${missingPlayers.length - 3} autre${missingPlayers.length > 4 ? 's' : ''}` : ''}
+                    </span>
+                  )}
                 </div>
                 <button
                   disabled={(!gameState.settings.isLocalMode && !everyoneReady) || !categoriesReady}
@@ -481,7 +536,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
             ) : (
               <div className="p-4 bg-slate-100 dark:bg-slate-800 rounded-2xl text-center text-slate-600 dark:text-slate-300 font-semibold text-sm">
-                ⏳ En attente que l&apos;hôte lance la partie...
+                ⏳ En attente que l’organisateur lance la partie…
               </div>
             )}
           </div>
@@ -601,10 +656,11 @@ export const Lobby: React.FC<LobbyProps> = ({
 
         {/* Prénom : le seul champ requis pour se lancer */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+          <label htmlFor="lobby-name" className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
             Votre prénom
           </label>
           <input
+            id="lobby-name"
             type="text"
             value={playerName}
             onChange={(e) => setPlayerName(e.target.value)}
@@ -617,7 +673,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               sombre servait au fond sombre — et la mention tombait à 2,63:1 sur la
               carte blanche. Un texte de dix pixels demande 4,5:1. */}
           <p className="mt-1 flex items-center justify-between gap-2 px-1 text-[10px] leading-tight text-slate-500 dark:text-slate-400">
-            <span>🔒 Gardé sur cet appareil, rien n’est envoyé en ligne.</span>
+            <span>🔒 Retenu sur cet appareil, et montré seulement à votre table.</span>
             {hasSavedProfile && (
               <button
                 type="button"
@@ -633,21 +689,27 @@ export const Lobby: React.FC<LobbyProps> = ({
         {/* Code du salon, seulement pour rejoindre */}
         {isJoining && (
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            <label htmlFor="lobby-code" className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
               Code du salon
             </label>
             <input
+              id="lobby-code"
+              autoComplete="off"
               type="text"
               value={joinCodeInput}
               onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
               placeholder="FAM-XXXXXX"
-              maxLength={10}
+              maxLength={16}
               className="w-full px-4 py-3 rounded-2xl border-2 border-amber-500/60 bg-amber-500/5 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-black text-xl text-center tracking-widest focus:outline-none focus:border-amber-500 shadow-inner"
             />
           </div>
         )}
 
-        {/* Avatar, couleur et difficulté : repliés, car facultatifs pour démarrer (modifiables ensuite dans le salon) */}
+        {/* Le niveau ne se cache pas : replié avec l'avatar, « facultatif », il
+            laissait un enfant de six ans entrer avec des questions d'adulte. */}
+        <DifficultyChoice difficulty={difficulty} onChange={setDifficulty} />
+
+        {/* Avatar et couleur : repliés, car facultatifs pour démarrer (modifiables ensuite dans le salon) */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <button
             type="button"
@@ -665,7 +727,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               <span className="min-w-0">
                 <span className="block text-xs font-bold text-slate-800 dark:text-slate-100">Personnaliser mon avatar</span>
                 <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                  {welcomeAvatar.name.split(' ')[0]} · {DIFFICULTY_LABEL[difficulty]} · facultatif
+                  {welcomeAvatar.name.split(' ')[0]} · facultatif
                 </span>
               </span>
             </span>
@@ -676,6 +738,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               <AvatarPicker
                 embedded
                 showName={false}
+                showDifficulty={false}
                 playerName={playerName}
                 avatarId={avatarId}
                 selectedColor={color}
@@ -718,6 +781,13 @@ export const Lobby: React.FC<LobbyProps> = ({
             >
               <Smartphone className="w-4 h-4 text-amber-400" />
               Jouer sur un seul appareil (mode local)
+            </button>
+            <button
+              onClick={handleCreateTablet}
+              className="w-full py-3 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-2 border border-slate-700 transition-all"
+            >
+              <Tablet className="w-4 h-4 text-amber-400" />
+              Cette tablette sert de plateau (chacun son téléphone)
             </button>
           </div>
         )}
