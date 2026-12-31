@@ -199,6 +199,28 @@ test('à la fin du temps, le choix touché compte même si le lecteur sonne le p
   assert.equal(answerAtTimeout({ id: 'q1', format: 'open' }, { questionId: 'q1', optionIndex: 0 }), -1);
 });
 
+test('les spectateurs parient, changent d’avis, et la table ne voit que leur nom', async () => {
+  const ctx = await startedTable(['Léa', 'Tom', 'Zoé'], { isReaderMode: true, enableBonuses: false });
+  await reachQuestion(ctx);
+  const player = ctx.active();
+  const reader = ctx.phones.find(phone => phone.socket.id === ctx.room.gameState.readerId)!;
+  const watcher = ctx.phones.find(phone => phone !== player && phone !== reader)!;
+  const bet = (from: { socket: ClientSocket }, willKnow: unknown) => from.socket.emit('predict', { roomCode: ctx.roomCode, willKnow });
+
+  for (const forbidden of [player, reader, ctx.tablet]) bet(forbidden, true);
+  bet(watcher, 'oui');
+  await settle();
+  assert.equal(ctx.room.gameState.predictions ?? null, null);
+
+  bet(watcher, true);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  bet(watcher, false);
+  await until(() => watcher.state.predictions?.bets[0]?.willKnow === false, 'avis changé');
+  for (const other of [player, reader, ctx.tablet]) {
+    assert.deepEqual(other.state.predictions.bets, [{ playerId: watcher.socket.id }]);
+  }
+});
+
 test('chacun arrive avec son propre avatar, même sans avoir touché à son profil', async () => {
   const { tablet } = await table(['Léa', 'Tom', 'Zoé']);
   assert.equal(new Set(tablet.state.players.map((p: any) => p.avatarId)).size, 3);

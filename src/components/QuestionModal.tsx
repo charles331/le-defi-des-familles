@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { PredictionPad, PredictionReveal } from './Predictions';
 import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
-import { ActiveQuestionBonus, BonusType, Question, Player, CategoryId } from '../types';
+import { ActiveQuestionBonus, BonusType, GameState, Question, Player, CategoryId } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { LiveSpotlight } from './LiveSpotlight';
@@ -47,6 +48,9 @@ interface QuestionModalProps {
   onSubmitAnswer: (optionIndex: number) => void;
   /** La réponse touchée, avant validation ; `-1` quand elle est annulée. */
   onSelectAnswer?: (optionIndex: number) => void;
+  /** Les pronostics visibles d'ici, et de quoi en poser un quand on regarde. */
+  predictions?: GameState['predictions'];
+  onPredict?: (willKnow: boolean) => void;
   onUseBonus: (bonusType: BonusType) => void;
   onNextTurn: () => void;
   /** Fourni au seul lecteur, quand le verdict peut encore se corriger. */
@@ -83,6 +87,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   currentUserId,
   onSubmitAnswer,
   onSelectAnswer,
+  predictions,
+  onPredict,
   onUseBonus,
   onNextTurn,
   onReviseVerdict,
@@ -557,6 +563,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             </p>
           )}
 
+          {onPredict && !isAnswered && (
+            <PredictionPad
+              answererName={activePlayer.name}
+              myBet={predictions?.bets.find(bet => bet.playerId === currentUserId)?.willKnow ?? null}
+              onPredict={onPredict}
+            />
+          )}
+
           {/* Bonus armé : un rappel discret, l'inventaire vivant désormais dans
               un popup ouvert depuis le bas de la carte. */}
           {activeQuestionBonus && !isAnswered && (
@@ -822,6 +836,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 {lastAnswerResult.isCorrect ? '✅ Bonne réponse !' : '❌ Raté !'}
                 {lastAnswerResult.isRevised && <span className="text-sm font-bold"> · verdict corrigé</span>}
               </p>
+
+              {predictions && <PredictionReveal bets={predictions.bets} players={allPlayers} isCorrect={lastAnswerResult.isCorrect} />}
 
               {/* Earned Wedge Celebration Banner */}
               {lastAnswerResult.earnedWedge && (

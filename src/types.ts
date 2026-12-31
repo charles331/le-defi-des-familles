@@ -263,6 +263,11 @@ export interface GameState {
    * Ne quitte jamais le serveur. Elle nomme sa carte, donc ne déborde pas sur la suivante.
    */
   pendingAnswer?: { questionId: string; optionIndex: number } | null;
+  /**
+   * Les pronostics de ceux qui regardent (`predictions.ts`). `willKnow` manque dans la vue
+   * des autres tant que la réponse n'est pas donnée.
+   */
+  predictions?: { questionId: string; bets: { playerId: string; willKnow?: boolean }[] } | null;
   /** L'heure du serveur à l'envoi, pour que chaque appareil s'y cale (`serverClock.ts`). */
   serverNow?: number;
   /** Vue du seul lecteur : le verdict qu'il peut encore corriger. */

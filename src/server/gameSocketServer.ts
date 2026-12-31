@@ -15,6 +15,7 @@ import {
 } from './firstPlayerDraw';
 import { rollDie } from './diceThrow';
 import { createGameStateView, isDesignatedReader } from './gameStateView';
+import { PREDICTION_MIN_INTERVAL_MS, placePrediction } from './predictions';
 import { answerAtTimeout, judgeAnswer } from './answerRules';
 import { describeRecoveredSeat, mergeSeatInto, normalizeSeatName, transferSeatReferences } from './seats';
 import { reviseVerdict, verdictRevisionFor } from './verdictRevision';
@@ -1625,6 +1626,20 @@ export function attachGameSocketServer(
       emitGameState(room);
     });
 
+    // Un pronostic : aucun effet sur la partie, seulement « saura » ou « saura pas ».
+    on('predict', (data: { roomCode: string; willKnow: unknown }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id)) return;
+      if (typeof data.willKnow !== 'boolean') return;
+      // Chaque pari se renvoie à toute la table : on ne laisse pas un doigt nerveux,
+      // ou un client bricolé, la noyer.
+      const now = Date.now();
+      if (now - lastPredictionAt < PREDICTION_MIN_INTERVAL_MS) return;
+      if (!placePrediction(room.gameState, socket.id, data.willKnow)) return;
+      lastPredictionAt = now;
+      emitGameState(room);
+    });
+
     // Le lecteur revient sur son verdict (`verdictRevision.ts`). Le client ne dit que
     // « bonne » ou « ratée » : score, camembert et tour sont recalculés ici.
     on('revise-verdict', (data: { roomCode: string; isCorrect: unknown }) => {
@@ -1664,6 +1679,7 @@ export function attachGameSocketServer(
     // ces trois gardes, n'importe qui connaissant le code pouvait envoyer un
     // objet à la place de l'emoji et faire planter le rendu de toute la table.
     let lastReactionAt = 0;
+    let lastPredictionAt = 0;
     on('send-emoji', (data: { roomCode: string; emoji: unknown }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || !room.sockets.has(socket.id)) return;
