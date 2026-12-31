@@ -224,6 +224,8 @@ export interface GameState {
    * Absent hors d'une carte : le rôle se déduit alors de l'ordre de la table.
    */
   readerId?: string | null;
+  /** Ceux qui ont lu cette carte puis perdu le rôle : ils ont vu la solution. */
+  formerReaderIds?: string[];
   settings: GameSettings;
   players: Player[];
   activePlayerIndex: number;

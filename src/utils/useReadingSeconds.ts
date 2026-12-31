@@ -7,15 +7,21 @@ import { useEffect, useState } from 'react';
  * chaque écran en déduit seul qu'on lit encore, sans attendre de message.
  */
 export function useReadingSeconds(startsAt: number | null | undefined, pausedAt: number | null = null): number {
-  const [now, setNow] = useState(() => Date.now());
-  const startsLater = typeof startsAt === 'number' && startsAt > now;
+  const read = () => (typeof startsAt === 'number'
+    ? Math.max(0, Math.ceil((startsAt - (pausedAt ?? Date.now())) / 1000))
+    : 0);
+  // On regarde souvent, pour être à l'heure ; l'écran, lui, ne se refait qu'au changement.
+  const [, setShown] = useState(read);
 
-  useEffect(() => { setNow(Date.now()); }, [startsAt]);
   useEffect(() => {
-    if (!startsLater || pausedAt !== null) return;
-    const ticker = setInterval(() => setNow(Date.now()), 250);
+    if (pausedAt !== null || read() === 0) return;
+    const ticker = setInterval(() => {
+      const left = read();
+      setShown(left);
+      if (left === 0) clearInterval(ticker);
+    }, 250);
     return () => clearInterval(ticker);
-  }, [startsLater, pausedAt]);
+  }, [startsAt, pausedAt]);
 
-  return typeof startsAt === 'number' ? Math.max(0, Math.ceil((startsAt - (pausedAt ?? now)) / 1000)) : 0;
+  return read();
 }

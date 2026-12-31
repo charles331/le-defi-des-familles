@@ -172,6 +172,53 @@ class SoundManager {
     this.scheduleSuspend();
   }
 
+  /**
+   * Fusée et feu d'artifice de la tablette : un sifflement qui monte, puis un éclat par
+   * gerbe. Tout est programmé d'un coup, pour tomber avec l'image même si l'écran peine.
+   */
+  public playFireworks(launchSeconds: number, bursts: number[]) {
+    if (this.isMuted) return;
+    this.initCtx();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const whistle = ctx.createOscillator();
+    const whistleGain = ctx.createGain();
+    whistle.type = 'sine';
+    whistle.frequency.setValueAtTime(350, now);
+    whistle.frequency.exponentialRampToValueAtTime(1500, now + launchSeconds);
+    whistleGain.gain.setValueAtTime(0.001, now);
+    whistleGain.gain.exponentialRampToValueAtTime(0.09, now + launchSeconds * 0.6);
+    whistleGain.gain.exponentialRampToValueAtTime(0.001, now + launchSeconds);
+    whistle.connect(whistleGain);
+    whistleGain.connect(ctx.destination);
+    whistle.start(now);
+    whistle.stop(now + launchSeconds);
+
+    // Un éclat est un souffle qui s'éteint, étouffé pour rester doux dans un salon.
+    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.45), ctx.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+    for (const burst of bursts) {
+      const at = now + burst;
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      source.buffer = noise;
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, at);
+      filter.frequency.exponentialRampToValueAtTime(180, at + 0.4);
+      gain.gain.setValueAtTime(0.32, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(at);
+    }
+    this.scheduleSuspend((Math.max(launchSeconds, ...bursts) + 1) * 1000);
+  }
+
   // Timer Tick
   public playTick() {
     if (this.isMuted) return;

@@ -1,10 +1,9 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { motion } from 'motion/react';
 import { CategoryId, GameState, Player } from '../types';
 import { AVATARS } from '../data/avatars';
 import { CATEGORIES } from '../data/categories';
 import { EASE_SPRING, safeCssColor, usePrefersReducedMotion } from '../utils/motion';
-import { soundManager } from '../utils/sound';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 
 interface VerdictBannerProps {
@@ -20,27 +19,6 @@ interface VerdictBannerProps {
 export const VerdictBanner: React.FC<VerdictBannerProps> = ({ player, result, categories }) => {
   const reducedMotion = usePrefersReducedMotion();
   const wedge = result.earnedWedge;
-
-  useEffect(() => {
-    if (!wedge) return;
-    soundManager.playWedgeWin();
-    let isGone = false;
-    let stop = () => {};
-    // Chargés à la demande : la plupart des cartes ne rapportent pas de camembert.
-    void import('canvas-confetti').then(({ default: confetti }) => {
-      if (isGone) return;
-      stop = () => confetti.reset();
-      void confetti({
-        particleCount: 70,
-        spread: 80,
-        ticks: 160,
-        origin: { y: 0.6 },
-        colors: [CATEGORIES[wedge].color, '#FBBF24', '#FFFFFF'],
-        disableForReducedMotion: true,
-      });
-    }).catch(() => {});
-    return () => { isGone = true; stop(); };
-  }, [wedge]);
 
   return (
     <motion.div

@@ -1184,6 +1184,8 @@ export function attachGameSocketServer(
     on('start-game', (data: { roomCode: string }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || room.hostSocketId !== socket.id) return;
+      // Un double appui sur « Rejouer » effacerait les lancers du tirage, ou la partie.
+      if (room.gameState.phase !== 'lobby' && room.gameState.phase !== 'game_over') return;
 
       if (!room.gameState.players.some(player => player.isConnected)) {
         return socket.emit('error-msg', 'Il faut au moins 1 joueur connecté pour commencer.');
@@ -1478,6 +1480,11 @@ export function attachGameSocketServer(
       const question = pickQuestionForPlayer(room.gameState, categoryId as CategoryId, activePlayer.difficulty);
 
       room.gameState.currentQuestion = question;
+      // Paris et choix nomment leur carte, mais la même peut revenir une fois la banque
+      // épuisée : ceux de la première fois compteraient double.
+      room.gameState.predictions = null;
+      room.gameState.pendingAnswer = null;
+      room.gameState.formerReaderIds = [];
       // Le rappel de la carte précédente s'effface ici, et pas au changement de
       // tour : c'est précisément l'intervalle pendant lequel la table doit pouvoir
       // finir de lire le « Le saviez-vous ? ».

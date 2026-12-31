@@ -275,6 +275,13 @@ export function togglePauseState(state: GameState, now: number): void {
     const pausedFor = now - (state.pausedAt ?? now);
     if (state.questionStartTime) state.questionStartTime += pausedFor;
     if (state.answerUndo?.closesAt) state.answerUndo.closesAt += pausedFor;
+    // Le délai des absents se fige aussi : après dix minutes de pause, un joueur coupé
+    // juste avant perdait son tour dès la reprise.
+    for (const player of state.players) {
+      if (!player.isConnected && typeof player.disconnectedAt === 'number') {
+        player.disconnectedAt += now - Math.max(state.pausedAt ?? now, player.disconnectedAt);
+      }
+    }
     state.isPaused = false;
     state.pausedAt = null;
     state.lastTurnEventMessage = 'La partie reprend !';

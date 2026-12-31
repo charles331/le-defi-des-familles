@@ -56,6 +56,7 @@ export function handOverAbsentReader(state: GameState, now: number): boolean {
 
   const next = resolveReaderId(state.players, state.activePlayerIndex);
   if (next === state.readerId) return false;
+  state.formerReaderIds = [...(state.formerReaderIds ?? []), state.readerId];
   state.readerId = next;
   // Parti sans avoir fini de lire : le suivant reprend la carte du début, chrono compris.
   if (state.phase === 'question' && typeof state.questionStartTime === 'number'

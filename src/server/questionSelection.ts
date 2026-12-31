@@ -201,9 +201,11 @@ export function pickQuestionForPlayer(
           && (activeThemes.size === 0 || !belongsToActiveTheme(question, activeThemes)),
       );
       const fresh = candidates.filter((question) => !usedIds.has(question.id));
-      const chosen = fresh.length > 0 ? preferUnseen(fresh, seenIds) : candidates;
-      if (chosen.length > 0) {
-        return serve(pickOne(chosen), targetCategory);
+      // Épuisés, ils laissent la place aux QCM encore neufs. Les resservir faisait revenir
+      // les quatre mêmes cartes ado, et sans fin : une reprise ne fait pas monter le
+      // compte des formats servis, donc le tour en réclamait aussitôt une autre.
+      if (fresh.length > 0) {
+        return serve(pickOne(preferUnseen(fresh, seenIds)), targetCategory);
       }
     }
   }

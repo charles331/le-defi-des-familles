@@ -14,13 +14,14 @@ export function canPredict(state: OnlookerState & Pick<GameState, 'isPaused' | '
   return state.phase === 'question' && !state.isPaused && Boolean(state.currentQuestion) && isOnlooker(state, playerId);
 }
 
-type OnlookerState = Pick<GameState, 'phase' | 'players' | 'activePlayerIndex' | 'settings' | 'readerId'>;
+type OnlookerState = Pick<GameState, 'phase' | 'players' | 'activePlayerIndex' | 'settings' | 'readerId' | 'formerReaderIds'>;
 
 /** Un joueur qui n'a rien d'autre à faire que regarder : il parie, et il réagit. */
 export function isOnlooker(state: OnlookerState, playerId: string): boolean {
   return state.settings.isLocalMode !== true
     && state.players.some(player => player.id === playerId)
     && state.players[state.activePlayerIndex]?.id !== playerId
+    && !state.formerReaderIds?.includes(playerId)
     && !(isCardReadAloud(state.settings) && cardReaderId(state) === playerId);
 }
 

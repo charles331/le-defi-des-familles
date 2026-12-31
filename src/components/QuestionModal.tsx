@@ -261,6 +261,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   useEffect(() => {
     if (isPaused || effectiveTimerSeconds <= 0 || lastAnswerResult || (isReaderMode && isLocalMode && !localReaderReady) || surpriseTimerPending) return;
 
+    let secondsOver = 0;
     const interval = setInterval(() => {
       let remaining = effectiveTimerSeconds;
       if (questionStartTime && !(isReaderMode && isLocalMode)) {
@@ -274,7 +275,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
       setTimeLeft(remaining);
 
       if (remaining <= 0) {
-        clearInterval(interval);
+        // On redit la fin du temps tant que la carte est là : dite une seule fois pendant
+        // une coupure, elle se perdait et la table restait figée à zéro.
+        secondsOver += 1;
+        if (secondsOver % 3 !== 1) return;
         const { isIActivePlayer: canActiveAnswer, isIReader: canReaderAnswer } = answerRoleRef.current;
         if ((canActiveAnswer || canReaderAnswer) && !lastAnswerResult) {
           // Le serveur connaît le choix en cours : le premier téléphone à sonner ne
@@ -496,10 +500,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         {/* Progress Timer Line */}
         {showTimer && (
           <div className="h-1 w-full shrink-0 bg-slate-200 dark:bg-slate-800">
-            {/* `transform` et non `width` : la largeur animée refaisait la mise en page
-                soixante fois par seconde, pendant toute la carte. */}
+            {/* Un cran par seconde, sans transition : enchaînée d'une seconde à l'autre, elle
+                redessinait l'écran soixante fois par seconde pendant toute la carte, dix fois
+                le coût du reste, et c'est la batterie des téléphones qui payait. */}
             <div
-              className={`h-full w-full origin-left transition-transform duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
+              className={`h-full w-full origin-left ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
               style={{ transform: `scaleX(${timerPercent / 100})` }}
             />
           </div>
@@ -779,6 +784,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               const isCorrect = idx === solutionIndex;
               const isChosen = lastAnswerResult?.selectedOption === idx;
               const isSelected = !isAnswered && selectedIdx === idx;
+              // Au verdict, seules comptent la bonne réponse et celle du joueur : les autres
+              // repoussaient le « Le saviez-vous ? » hors d'un petit téléphone.
+              if (isAnswered && !isCorrect && !isChosen) return null;
               const isReaderHighlight = canHoldToReveal && isSolutionHeld && isCorrect;
 
               let btnStyle = 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-amber-500 hover:bg-amber-50/50';

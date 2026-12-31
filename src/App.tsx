@@ -106,7 +106,10 @@ export default function App() {
       setShowDrawResult(true);
     }
     wasDrawingRef.current = false;
-  }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId]);
+    // Le dé parti, la tablette ne revient plus au tirage : un premier tour bouclé en moins
+    // de sept secondes l'y ramenait, par-dessus le plateau.
+    if (isTableScreen && gameState?.phase !== 'rolling') setShowDrawResult(false);
+  }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId, isTableScreen]);
 
   // Le délai vit dans son propre effet : attaché à la phase, un premier joueur qui
   // lançait le dé dans les sept secondes annulait la minuterie, et l'écran du
@@ -608,7 +611,7 @@ export default function App() {
             />
           )}
         </React.Suspense>
-        <LiveChat emojiEvent={emojiEvent} />
+        <LiveChat emojiEvent={emojiEvent} isOverCard isSeenFromAfar />
       </div>
     );
   }

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
 import { GameState } from '../types';
 import { PredictionReveal, PredictionWaiting } from './Predictions';
@@ -14,6 +14,7 @@ import { usePrefersReducedMotion } from '../utils/motion';
 import { useFitZoom } from '../utils/useFitZoom';
 import { GameCanvasBoard } from './GameCanvasBoard';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { Celebration, CorrectCelebration, prepareFireworks } from './CorrectCelebration';
 import { VerdictBanner } from './VerdictBanner';
 import { useReadingSeconds } from '../utils/useReadingSeconds';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
@@ -31,22 +32,24 @@ const noop = () => {};
 
 /** Secondes restantes, ou `null` quand aucun décompte ne court. */
 function useRemainingSeconds(gameState: GameState): number | null {
-  const [now, setNow] = useState(() => Date.now());
   const duration = resolveQuestionTimerSeconds(gameState.settings.timerSeconds);
   const startedAt = gameState.phase === 'question' ? gameState.questionStartTime : null;
-  const running = duration > 0 && typeof startedAt === 'number';
+  const isRunning = duration > 0 && typeof startedAt === 'number';
+  // En pause, le décompte se fige : le serveur décalera le départ à la reprise.
+  const pausedAt = gameState.isPaused ? gameState.pausedAt ?? null : null;
+  const read = () => (isRunning
+    ? Math.max(0, Math.min(duration, Math.ceil(duration - ((pausedAt ?? Date.now()) - startedAt) / 1000)))
+    : null);
+  // On regarde souvent, pour être à l'heure ; l'écran, lui, ne se refait qu'au changement.
+  const [, setShown] = useState(read);
 
   useEffect(() => {
-    if (!running) return;
-    setNow(Date.now());
-    const ticker = setInterval(() => setNow(Date.now()), 250);
+    if (!isRunning || pausedAt !== null) return;
+    const ticker = setInterval(() => setShown(read()), 250);
     return () => clearInterval(ticker);
-  }, [running, startedAt]);
+  }, [isRunning, startedAt, pausedAt, duration]);
 
-  if (!running) return null;
-  // En pause, le décompte se fige : le serveur décalera le départ à la reprise.
-  const reference = gameState.isPaused && gameState.pausedAt ? gameState.pausedAt : now;
-  return Math.max(0, Math.min(duration, Math.ceil(duration - (reference - startedAt) / 1000)));
+  return read();
 }
 
 /**
@@ -97,6 +100,26 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   // question est ce qu'on lit de loin.
   const isCompact = showCard;
   const isBigTable = gameState.players.length > 4;
+
+  // La fête vit ici et non dans la carte : le joueur enchaîne souvent avant la fin, et la
+  // carte disparaît avec elle. Seul un verdict corrigé en « raté » l'interrompt.
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const verdict = isEvaluating ? gameState.lastAnswerResult : null;
+  // Une tablette rechargée devant un verdict déjà donné ne le refête pas.
+  const isVerdictOld = useRef(verdict !== null);
+  useEffect(() => { void prepareFireworks().catch(() => {}); }, []);
+  useEffect(() => {
+    // Le dé du joueur suivant est lancé : la table doit le voir rouler.
+    if (gameState.phase === 'moving' || gameState.phase === 'game_over') setCelebration(null);
+    if (isVerdictOld.current) {
+      isVerdictOld.current = false;
+      return;
+    }
+    if (!verdict || !question) return;
+    setCelebration(verdict.isCorrect && !reducedMotion
+      ? { id: question.id, player: activePlayer, wedge: verdict.earnedWedge }
+      : null);
+  }, [gameState.phase, question?.id, verdict?.isCorrect]);
 
   if (!activePlayer) return null;
 
@@ -230,6 +253,17 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
       </div>
       {menu}
       </div>
+      <AnimatePresence>
+      {celebration && (
+        <CorrectCelebration
+          key={celebration.id}
+          celebration={celebration}
+          categories={boardCategories}
+          wedgesToWin={gameState.settings.wedgesToWin || 6}
+          onDone={() => setCelebration(null)}
+        />
+      )}
+      </AnimatePresence>
     </main>
   );
 };
