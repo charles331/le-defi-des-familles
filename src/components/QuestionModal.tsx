@@ -45,6 +45,8 @@ interface QuestionModalProps {
   allPlayers?: Player[];
   currentUserId?: string;
   onSubmitAnswer: (optionIndex: number) => void;
+  /** La réponse touchée, avant validation ; `-1` quand elle est annulée. */
+  onSelectAnswer?: (optionIndex: number) => void;
   onUseBonus: (bonusType: BonusType) => void;
   onNextTurn: () => void;
   /** Fourni au seul lecteur, quand le verdict peut encore se corriger. */
@@ -80,6 +82,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   readerId: pinnedReaderId,
   currentUserId,
   onSubmitAnswer,
+  onSelectAnswer,
   onUseBonus,
   onNextTurn,
   onReviseVerdict,
@@ -217,14 +220,12 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     return effectiveTimerSeconds;
   });
   const timeLeftRef = useRef(timeLeft);
-  const selectedIdxRef = useRef(selectedIdx);
   const submitAnswerRef = useRef(onSubmitAnswer);
   const answerRoleRef = useRef({ isIActivePlayer, isIReader });
 
   // The interval below deliberately stays stable for the whole question. Refs
-  // give it the latest selection/callback without tearing it down every second.
+  // give it the latest role/callback without tearing it down every second.
   timeLeftRef.current = timeLeft;
-  selectedIdxRef.current = selectedIdx;
   submitAnswerRef.current = onSubmitAnswer;
   answerRoleRef.current = { isIActivePlayer, isIReader };
 
@@ -258,8 +259,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         clearInterval(interval);
         const { isIActivePlayer: canActiveAnswer, isIReader: canReaderAnswer } = answerRoleRef.current;
         if ((canActiveAnswer || canReaderAnswer) && !lastAnswerResult) {
-          const timedAnswer = selectedIdxRef.current ?? -1;
-          submitAnswerRef.current(timedAnswer);
+          // Le serveur connaît le choix en cours : le premier téléphone à sonner ne
+          // parle pas pour l'autre.
+          submitAnswerRef.current(-1);
         }
       } else if (remaining <= 6) {
         soundManager.playTick();
@@ -282,6 +284,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const handleOptionClick = (idx: number) => {
     if (lastAnswerResult) return;
     setSelectedIdx(idx);
+    onSelectAnswer?.(idx);
     soundManager.playClick();
   };
 
@@ -910,7 +913,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 {selectedIdx !== null && (
                   <button
                     type="button"
-                    onClick={() => { soundManager.playClick(); setSelectedIdx(null); }}
+                    onClick={() => { soundManager.playClick(); setSelectedIdx(null); onSelectAnswer?.(-1); }}
                     className="tap-target shrink-0 rounded-2xl border-2 border-slate-300 px-4 text-sm font-black text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
                   >
                     Annuler

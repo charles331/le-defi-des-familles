@@ -270,6 +270,7 @@ export function togglePauseState(state: GameState, now: number): void {
   if (state.isPaused) {
     const pausedFor = now - (state.pausedAt ?? now);
     if (state.questionStartTime) state.questionStartTime += pausedFor;
+    if (state.answerUndo?.closesAt) state.answerUndo.closesAt += pausedFor;
     state.isPaused = false;
     state.pausedAt = null;
     state.lastTurnEventMessage = 'La partie reprend !';

@@ -65,6 +65,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
   const remaining = useRemainingSeconds(gameState);
   const reducedMotion = usePrefersReducedMotion();
+  const [isDieFlying, setIsDieFlying] = useState(false);
   const wheelSpin = useSurpriseWheel(gameState.surpriseWheel, gameState.bonusAwardedThisTurn);
   const boardCategories = resolveBoardCategories(gameState.boardCategories);
 
@@ -105,7 +106,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
         transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
         className={`shrink-0 self-center ${
           showCard
-            ? 'w-[min(calc(100vw-1rem),56dvh)] landscape:w-[min(calc(100dvh-1rem),60vw)]'
+            ? 'w-[min(calc(100vw-1rem),42dvh)] landscape:w-[min(calc(100dvh-1rem),60vw)]'
             : `${isBigTable ? 'w-[min(calc(100vw-1rem),calc(100dvh-23rem))]' : 'w-[min(calc(100vw-1rem),calc(100dvh-19rem))]'} landscape:w-[min(calc(100dvh-1rem),calc(100vw-17rem))]`
         }`}
       >
@@ -116,6 +117,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
           onSelectTile={noop}
           onUseBonus={noop}
           isTableScreen
+          onRevealChange={setIsDieFlying}
         />
       </motion.div>
 
@@ -156,6 +158,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                     ? 'a perdu la connexion, on l’attend…'
                     : gameState.phase === 'rolling'
                       ? 'lance le dé sur son téléphone'
+                      : isDieFlying
+                        ? 'a lancé le dé…'
                       : gameState.phase === 'moving'
                         ? gameState.bigLeapThisTurn
                           ? '🦘 Grand saut ! choisit sa case sur son téléphone'

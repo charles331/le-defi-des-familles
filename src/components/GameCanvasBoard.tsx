@@ -43,6 +43,8 @@ interface GameCanvasBoardProps {
    * bandeaux et la liste des joueurs vivent à côté (`TableScreen.tsx`).
    */
   isTableScreen?: boolean;
+  /** Vrai tant que le dé n'a pas livré son résultat : rien autour ne doit le devancer. */
+  onRevealChange?: (isRevealing: boolean) => void;
 }
 
 /**
@@ -331,7 +333,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   onRollDice,
   onSelectTile,
   onUseBonus,
-  isTableScreen = false
+  isTableScreen = false,
+  onRevealChange
 }) => {
   const [isRollingLocally, setIsRollingLocally] = useState(false);
   const [showingResultPause, setShowingResultPause] = useState<number | null>(null);
@@ -394,6 +397,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
    * bandeau du haut. Le dé annonce alors un résultat que le plateau a déjà donné.
    */
   const isRevealingRoll = isRollingLocally || showingResultPause !== null;
+  useLayoutEffect(() => { onRevealChange?.(isRevealingRoll); }, [isRevealingRoll, onRevealChange]);
 
   // On ne choisit sa destination qu'une fois le dé posé. Tout ce qui trahit le
   // résultat sur le plateau descend de ce booléen : le verrouiller ici suffit.
@@ -1246,10 +1250,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           {dockMode === 'roll' && showingResultPause === null && gameState.lastTurnEventMessage && (
             <motion.div
               key="board-turn-message"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
+              // Il s'efface seul : posé sur le plateau, il cachait la case du haut et le
+              // pion du joueur jusqu'au lancer.
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 1, 1, 0] }}
               exit={{ opacity: 0, transition: { duration: 0.15 } }}
-              transition={{ duration: 0.22, ease: EASE_OUT_SOFT }}
+              transition={{ duration: 5, times: [0, 0.05, 0.92, 1] }}
               style={{ zIndex: BOARD_LAYER.overlay }}
               className="pointer-events-none absolute inset-x-0 top-1.5 flex justify-center px-2"
             >

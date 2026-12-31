@@ -12,6 +12,7 @@ import {
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
+import { toDeviceClock } from './utils/serverClock';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
@@ -61,6 +62,7 @@ export default function App() {
   // Le verdict du tirage d'ouverture reste affiché après la bascule en « rolling »,
   // le temps que la table voie qui commence et pourquoi.
   const [showDrawResult, setShowDrawResult] = useState<boolean>(false);
+  const lastRevisionRef = useRef<number>(0);
   const wasDrawingRef = useRef<boolean>(false);
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
@@ -187,7 +189,7 @@ export default function App() {
     };
 
     newSocket.on('room-created', (data: { roomCode: string; player: Player; gameState: GameState; generationToken?: string; sessionToken?: string }) => {
-      setGameState(data.gameState);
+      setGameState(toDeviceClock(data.gameState));
       setGenerationToken(data.generationToken ?? '');
       if (data.player?.id) setCurrentUserId(data.player.id);
       setErrorMessage(null);
@@ -197,7 +199,7 @@ export default function App() {
 
     newSocket.on('room-joined', (data: { roomCode: string; player: Player; gameState: GameState; generationToken?: string; sessionToken?: string }) => {
       setPendingSeatRequest(null);
-      setGameState(data.gameState);
+      setGameState(toDeviceClock(data.gameState));
       setGenerationToken(data.generationToken ?? '');
       if (data.player?.id) setCurrentUserId(data.player.id);
       setErrorMessage(null);
@@ -206,7 +208,7 @@ export default function App() {
     });
 
     newSocket.on('game-state-update', (updatedState: GameState) => {
-      setGameState(updatedState);
+      setGameState(toDeviceClock(updatedState));
       const rawSession = localStorage.getItem('tp_fam_session');
       if (rawSession) {
         try {
@@ -372,8 +374,18 @@ export default function App() {
     }
   };
 
-  const handleReviseVerdict = (isCorrect: boolean) => {
+  const handleSelectAnswer = (optionIndex: number) => {
     if (socket && gameState) {
+      socket.emit('select-answer', { roomCode: gameState.roomCode, optionIndex });
+    }
+  };
+
+  const handleReviseVerdict = (isCorrect: boolean) => {
+    // Le bouton propose l'inverse du verdict affiché : un double appui corrigeait, puis
+    // annulait la correction. Le verrou vit ici, car la carte se remonte entre les deux.
+    if (Date.now() - lastRevisionRef.current < 1500) return;
+    if (socket && gameState) {
+      lastRevisionRef.current = Date.now();
       soundManager.playClick();
       socket.emit('revise-verdict', { roomCode: gameState.roomCode, isCorrect });
     }
@@ -666,6 +678,7 @@ export default function App() {
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
+            onSelectAnswer={handleSelectAnswer}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -701,6 +714,7 @@ export default function App() {
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
+            onSelectAnswer={handleSelectAnswer}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -728,7 +742,7 @@ export default function App() {
       )}
 
       {/* La carte est refermée, le verdict se corrige encore quelques secondes. */}
-      {gameState.verdictRevision && typeof gameState.verdictRevision.remainingMs === 'number' && (
+      {!gameState.isPaused && gameState.verdictRevision && typeof gameState.verdictRevision.remainingMs === 'number' && (
         <VerdictRevisionBar
           key={`${gameState.verdictRevision.playerName}_${gameState.phase}`}
           revision={gameState.verdictRevision}

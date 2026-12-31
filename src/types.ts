@@ -258,6 +258,13 @@ export interface GameState {
     /** Fin du délai, posée quand la carte se referme. */
     closesAt: number | null;
   } | null;
+  /**
+   * La réponse touchée, pas encore validée : c'est elle qui compte si le temps s'écoule.
+   * Ne quitte jamais le serveur. Elle nomme sa carte, donc ne déborde pas sur la suivante.
+   */
+  pendingAnswer?: { questionId: string; optionIndex: number } | null;
+  /** L'heure du serveur à l'envoi, pour que chaque appareil s'y cale (`serverClock.ts`). */
+  serverNow?: number;
   /** Vue du seul lecteur : le verdict qu'il peut encore corriger. */
   verdictRevision?: { playerName: string; isCorrect: boolean; remainingMs: number | null };
   winnerId: string | null;

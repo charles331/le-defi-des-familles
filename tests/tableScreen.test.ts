@@ -166,6 +166,44 @@ test('la solution n’arrive sur la tablette qu’une fois la réponse donnée',
   }
 });
 
+test('à la fin du temps, le choix touché compte même si le lecteur sonne le premier', async () => {
+  const ctx = await startedTable(['Léa', 'Tom'], { isReaderMode: true, enableBonuses: false, timerSeconds: 60 });
+  const deal = async (id: string) => {
+    ctx.room.gameState.currentQuestion = {
+      id, categoryId: 'histoire', difficulty: 'adulte', question: 'Laquelle ?',
+      options: ['a', 'b', 'c', 'd'], correctAnswerIndex: 2, explanation: 'Parce que c.',
+    } as Question;
+    server.emitGameState(ctx.room);
+    await until(() => ctx.tablet.state.currentQuestion?.id === id, 'carte reçue');
+  };
+  await reachQuestion(ctx);
+  await deal('q1');
+  const player = ctx.active();
+  const reader = ctx.phones.find(phone => phone !== player)!;
+
+  player.socket.emit('select-answer', { roomCode: ctx.roomCode, optionIndex: 2 });
+  await settle();
+  server.emitGameState(ctx.room);
+  await settle();
+  for (const screen of [ctx.tablet, reader, player]) {
+    assert.ok(!('pendingAnswer' in screen.state), 'le choix en cours ne quitte pas le serveur');
+  }
+  reader.socket.emit('submit-answer', { roomCode: ctx.roomCode, optionIndex: -1 });
+  await until(() => ctx.tablet.state.phase === 'evaluating', 'temps écoulé');
+  assert.equal(ctx.tablet.state.lastAnswerResult.isCorrect, true);
+
+  // Un choix d'une autre carte, annulé, ou touché après l'échéance ne compte pas.
+  const { answerAtTimeout } = await import('../src/server/answerRules');
+  assert.equal(answerAtTimeout({ id: 'q2' }, { questionId: 'q1', optionIndex: 2 }), -1);
+  assert.equal(answerAtTimeout({ id: 'q1' }, { questionId: 'q1', optionIndex: 2 }, [2]), -1);
+  assert.equal(answerAtTimeout({ id: 'q1', format: 'open' }, { questionId: 'q1', optionIndex: 0 }), -1);
+});
+
+test('chacun arrive avec son propre avatar, même sans avoir touché à son profil', async () => {
+  const { tablet } = await table(['Léa', 'Tom', 'Zoé']);
+  assert.equal(new Set(tablet.state.players.map((p: any) => p.avatarId)).size, 3);
+});
+
 test('la tablette rechargée retrouve l’organisation avec son jeton, et lui seul', async () => {
   const { tablet, roomCode, sessionToken, tabletId, room } = await table(['Léa']);
   tablet.socket.disconnect();

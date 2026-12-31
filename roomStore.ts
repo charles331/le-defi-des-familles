@@ -360,6 +360,7 @@ export function reviveStoredRoom(
           : undefined,
       // Quelques secondes de recours ne survivent pas à un redémarrage.
       answerUndo: null,
+      pendingAnswer: null,
       settings,
       players,
       customPacks,

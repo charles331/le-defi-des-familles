@@ -274,6 +274,12 @@ Points de vigilance connus :
   `answerUndo` et la correction **rejoue** la réponse. Tout nouvel effet d'une réponse
   sur un joueur doit entrer dans `before`, et tout chemin qui lance le dé ou change
   l'ordre de la table doit effacer `answerUndo`.
+- **Deux téléphones ne sont jamais à la même heure**, et sonnent rarement ensemble. Toute
+  heure envoyée par le serveur passe par `toDeviceClock` avant d'être comparée à
+  `Date.now()` ; et à la fin du temps, c'est le serveur qui tranche, avec la réponse
+  touchée (`pendingAnswer`), pas le premier appareil arrivé.
+- Un joueur qui revient change d'identifiant : tout nouveau champ de `GameState` qui en
+  porte un s'ajoute à `transferSeatReferences` (`src/server/seats.ts`).
 - Le fond de l'écran est la couleur du **joueur actif** (`TurnBackdrop`, ADR 0013) ; la
   catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
   teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un

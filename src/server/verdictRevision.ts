@@ -35,7 +35,7 @@ export function verdictRevisionFor(
   const readerId = isCardShown ? cardReaderId(state) : undo.readerId;
   if (socketId !== (state.settings.isLocalMode ? hostSocketId : readerId)) return null;
 
-  const remainingMs = isCardShown ? null : (undo.closesAt ?? 0) - now;
+  const remainingMs = isCardShown ? null : (undo.closesAt ?? 0) - (state.isPaused ? state.pausedAt ?? now : now);
   if (remainingMs !== null && remainingMs <= 0) return null;
   const player = state.players.find(candidate => candidate.id === undo.playerId);
   return player ? { playerName: player.name, isCorrect: undo.isCorrect, remainingMs } : null;
@@ -57,7 +57,8 @@ export function reviseVerdict(
   state.activePlayerIndex = index;
   state.currentQuestion = undo.question;
   state.activeQuestionBonus = undo.activeQuestionBonus;
-  state.readerId = undo.readerId;
+  // Carte encore ouverte : le rôle a pu passer à un autre lecteur, on ne le lui reprend pas.
+  if (state.phase !== 'evaluating') state.readerId = undo.readerId;
   state.winnerId = null;
   state.lastTurnEventMessage = null;
   state.lastQuestionRecap = null;

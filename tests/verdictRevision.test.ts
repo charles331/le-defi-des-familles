@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceTurn, removePlayerFromGame, resolveAnswer } from '../src/server/gameEngine';
+import { transferSeatReferences } from '../src/server/seats';
+import { advanceTurn, removePlayerFromGame, resolveAnswer, togglePauseState } from '../src/server/gameEngine';
 import { createGameStateView } from '../src/server/gameStateView';
 import { VERDICT_GRACE_MS, reviseVerdict, verdictRevisionFor } from '../src/server/verdictRevision';
 import { createGameState, createPlayer, testBoard, testSettings } from './fixtures';
@@ -92,4 +93,36 @@ test('un départ ou une carte passée referment le recours', () => {
   skipped.phase = 'question';
   advanceTurn(skipped, NOW);
   assert.equal(skipped.answerUndo, null);
+});
+
+test('la pause ne consomme pas le délai du lecteur', () => {
+  const state = played(-1);
+  advanceTurn(state, NOW);
+  togglePauseState(state, NOW + 5000);
+  assert.equal(verdictRevisionFor(state, 'lea', 'x', NOW + 60_000)?.remainingMs, VERDICT_GRACE_MS - 5000);
+  togglePauseState(state, NOW + 60_000);
+  assert.equal(verdictRevisionFor(state, 'lea', 'x', NOW + 60_000)?.remainingMs, VERDICT_GRACE_MS - 5000);
+});
+
+test('carte ouverte, la correction laisse le rôle au lecteur qui a pris le relais', () => {
+  const state = played(-1);
+  state.players.push(createPlayer('zoe'));
+  state.readerId = 'zoe';
+  reviseVerdict(state, settings, testBoard, true, NOW);
+  assert.equal(state.readerId, 'zoe');
+});
+
+test('le Joker armé compte encore quand on corrige après une reconnexion', () => {
+  const state = createGameState({
+    settings,
+    players: [{ ...createPlayer('tom'), currentTileId: -1 }, createPlayer('lea')],
+    activePlayerIndex: 0,
+    readerId: 'lea',
+    activeQuestionBonus: { type: 'camembert_joker', playerId: 'tom', hiddenOptionIndexes: [] },
+  });
+  resolveAnswer(state, settings, testBoard, -1, NOW);
+  state.players[0].id = 'tom2';
+  transferSeatReferences(state, 'tom', 'tom2');
+  reviseVerdict(state, settings, testBoard, true, NOW);
+  assert.equal(state.players[0].wedges.length, 1);
 });

@@ -21,6 +21,23 @@ import { isCardReadAloud } from './turnRoles';
  */
 export const ANSWER_GRACE_MS = 3000;
 
+/**
+ * Ce que vaut un temps écoulé : la réponse déjà touchée, même sans « Valider ».
+ *
+ * Le téléphone du joueur et celui du lecteur annoncent tous deux la fin du temps. Si
+ * celui du lecteur, qui n'a rien touché, arrivait premier, une bonne réponse affichée
+ * chez le joueur comptait « Raté ». Une carte ouverte n'est pas concernée : « -1 » y est
+ * le jugement du lecteur.
+ */
+export function answerAtTimeout(
+  question: Pick<Question, 'id' | 'format'>,
+  pending: { questionId: string; optionIndex: number } | null | undefined,
+  hiddenOptionIndexes: readonly number[] = [],
+): number {
+  if ((question.format ?? 'mcq') === 'open' || pending?.questionId !== question.id) return -1;
+  return hiddenOptionIndexes.includes(pending.optionIndex) ? -1 : pending.optionIndex;
+}
+
 export interface AnswerContext {
   question: Pick<Question, 'format'>;
   optionIndex: number;

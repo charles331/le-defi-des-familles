@@ -1,4 +1,5 @@
 import type { Server as HttpServer } from 'http';
+import { AVATARS } from '../data/avatars';
 import { randomBytes } from 'crypto';
 import { Server, Socket } from 'socket.io';
 import { QUESTIONS_DATABASE } from '../data/questions';
@@ -11,12 +12,11 @@ import {
   recordFirstPlayerRoll,
   settleFirstPlayerDraw,
   skipFirstPlayerDraw,
-  transferFirstPlayerRoll,
 } from './firstPlayerDraw';
 import { rollDie } from './diceThrow';
 import { createGameStateView, isDesignatedReader } from './gameStateView';
-import { judgeAnswer } from './answerRules';
-import { describeRecoveredSeat, mergeSeatInto, normalizeSeatName } from './seats';
+import { answerAtTimeout, judgeAnswer } from './answerRules';
+import { describeRecoveredSeat, mergeSeatInto, normalizeSeatName, transferSeatReferences } from './seats';
 import { reviseVerdict, verdictRevisionFor } from './verdictRevision';
 import { createTableSeat, isTableDeserted, isTableScreenSocket } from './tableScreen';
 import {
@@ -309,12 +309,7 @@ export function attachGameSocketServer(
     seat.id = socket.id;
     seat.isConnected = true;
     seat.disconnectedAt = null;
-    transferFirstPlayerRoll(room.gameState, previousSeatId, socket.id);
-    // Le lecteur de la carte revenu à temps la retrouve sous sa nouvelle connexion.
-    if (room.gameState.readerId === previousSeatId) room.gameState.readerId = socket.id;
-    const undo = room.gameState.answerUndo;
-    if (undo?.readerId === previousSeatId) undo.readerId = socket.id;
-    if (undo?.playerId === previousSeatId) undo.playerId = socket.id;
+    transferSeatReferences(room.gameState, previousSeatId, socket.id);
 
     room.sockets.delete(previousSeatId);
     room.sockets.set(socket.id, seat);
@@ -434,7 +429,9 @@ export function attachGameSocketServer(
   function reclaimSeat(room: Room, seat: Player, socket: Socket, avatarId: string): void {
     const recoveredToken = randomBytes(32).toString('base64url');
     bindSeatToSocket(room, seat, seat.id, socket, recoveredToken);
-    if (avatarId) seat.avatarId = avatarId;
+    if (avatarId && !room.gameState.players.some(player => player !== seat && player.avatarId === avatarId)) {
+      seat.avatarId = avatarId;
+    }
     settleFirstPlayerDraw(room.gameState);
 
     socket.emit('room-joined', {
@@ -455,16 +452,21 @@ export function attachGameSocketServer(
     socket: Socket,
     profile: { name: string | null; avatarId: string; color: string; difficulty: Player['difficulty'] },
   ): void {
-    // Devant la tablette, tous les pions se regardent sur le même plateau : deux
-    // joueurs arrivés avec le profil par défaut y étaient indiscernables.
+    // Tous les pions se regardent sur le même plateau, et l'écran prend la couleur et
+    // l'avatar de celui qui joue : arrivée avec le profil par défaut, toute la table
+    // était un lion rouge.
     const usedColors = new Set(room.gameState.players.map(player => player.color.toLowerCase()));
-    const color = room.settings.isTabletMode && usedColors.has(profile.color.toLowerCase())
+    const color = usedColors.has(profile.color.toLowerCase())
       ? PLAYER_COLORS.find(candidate => !usedColors.has(candidate.toLowerCase())) ?? profile.color
       : profile.color;
+    const usedAvatars = new Set(room.gameState.players.map(player => player.avatarId));
+    const avatarId = usedAvatars.has(profile.avatarId)
+      ? AVATARS.find(candidate => !usedAvatars.has(candidate.id))?.id ?? profile.avatarId
+      : profile.avatarId;
     const newPlayer: Player = {
       id: socket.id,
       name: profile.name ?? `Joueur ${room.gameState.players.length + 1}`,
-      avatarId: profile.avatarId,
+      avatarId,
       color,
       difficulty: profile.difficulty,
       wedges: [],
@@ -1564,6 +1566,29 @@ export function attachGameSocketServer(
     });
 
     // Submit Question Answer
+    // La réponse touchée, avant « Valider ». Rien n'est renvoyé aux écrans : elle ne sert
+    // qu'à la fin du temps (`answerAtTimeout`). -1 l'annule.
+    on('select-answer', (data: { roomCode: string; optionIndex: number }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || room.gameState.phase !== 'question' || !room.gameState.currentQuestion) return;
+      if (isPaused(room) || !isPlayerAllowedToAnswer(room, socket.id)) return;
+      if (!Number.isInteger(data.optionIndex) || data.optionIndex < -1 || data.optionIndex > 3) return;
+
+      const verdict = judgeAnswer({
+        question: room.gameState.currentQuestion,
+        optionIndex: data.optionIndex,
+        isReader: isDesignatedReader(room.gameState, socket.id, room.hostSocketId),
+        settings: room.settings,
+        questionStartTime: room.gameState.questionStartTime,
+        now: Date.now(),
+      });
+      // Trop tard, un choix ne remplace plus celui qui était là à l'échéance.
+      if ('reason' in verdict || verdict.late) return;
+      room.gameState.pendingAnswer = data.optionIndex === -1
+        ? null
+        : { questionId: room.gameState.currentQuestion.id, optionIndex: data.optionIndex };
+    });
+
     on('submit-answer', (data: { roomCode: string; optionIndex: number }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || room.gameState.phase !== 'question' || !room.gameState.currentQuestion) return;
@@ -1588,7 +1613,15 @@ export function attachGameSocketServer(
       }
 
       const board = buildBoard(room.settings.boardType, room.gameState.boardCategories);
-      resolveAnswer(room.gameState, room.settings, board, verdict.optionIndex);
+      const optionIndex = verdict.optionIndex === -1
+        ? answerAtTimeout(
+          room.gameState.currentQuestion,
+          room.gameState.pendingAnswer,
+          room.gameState.activeQuestionBonus?.hiddenOptionIndexes,
+        )
+        : verdict.optionIndex;
+      room.gameState.pendingAnswer = null;
+      resolveAnswer(room.gameState, room.settings, board, optionIndex);
       emitGameState(room);
     });
 
