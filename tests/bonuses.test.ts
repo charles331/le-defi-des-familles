@@ -19,7 +19,7 @@ import { advanceTurn, calculateMoves } from '../src/server/gameEngine';
 import { DEFAULT_BOARD_CATEGORIES, buildBoard } from '../src/data/boards';
 import { createGameState } from './fixtures';
 
-// Roue = [fifty_fifty, big_leap, fifty_fifty, camembert_joker, fifty_fifty, vide].
+// Roue = [fifty_fifty, big_leap, fifty_fifty, camembert_joker, other_card, vide].
 // Un tirage vise un quartier via floor(r * 6).
 const rollFiftyFifty = () => 0;    // quartier 0
 const rollLeap = () => 0.2;        // quartier 1
@@ -212,7 +212,7 @@ test('la roue décrite par le serveur porte bien le résultat annoncé', () => {
 test('les six résultats possibles trouvent tous un quartier', () => {
   // Un tirage au bord du quartier ne doit pas sortir de la roue : sans le repli,
   // `wheelSlotFor` renverrait `undefined` et la roue s'arrêterait sur le premier.
-  for (const outcome of ['fifty_fifty', 'camembert_joker', 'big_leap', null] as const) {
+  for (const outcome of ['fifty_fifty', 'camembert_joker', 'big_leap', 'other_card', null] as const) {
     for (const r of [0, 0.49, 0.999]) {
       const slot = wheelSlotFor(outcome, () => r);
       assert.equal(SURPRISE_WHEEL[slot], outcome, `${outcome} à r=${r}`);
@@ -310,14 +310,12 @@ test('le Grand saut ne survit pas au tour', () => {
   assert.equal(state.bigLeapThisTurn, null);
 });
 
-test('la roue garde un quartier vide et n’a pas retiré de 50/50', () => {
-  // La roue promet un lot deux fois sur trois : le Grand saut prend l'un des
-  // deux quartiers vides, pas un des trois 50/50 — seul lot utile sur tous les
-  // formats de carte.
+test('la roue ne garde qu’un quartier vide, et le 50/50 reste le lot le plus fréquent', () => {
+  // « Autre carte » a pris l'un des trois 50/50, décision du propriétaire du projet
+  // (ADR 0016) : elle sert sur tous les formats, quand le 50/50 ne vaut que sur un QCM.
+  const count = (type: (typeof SURPRISE_WHEEL)[number]) => SURPRISE_WHEEL.filter(slot => slot === type).length;
   assert.equal(SURPRISE_WHEEL.length, 6);
-  assert.equal(SURPRISE_WHEEL.filter(slot => slot === 'fifty_fifty').length, 3);
-  assert.equal(SURPRISE_WHEEL.filter(slot => slot === 'big_leap').length, 1);
-  assert.equal(SURPRISE_WHEEL.filter(slot => slot === null).length, 1);
+  assert.deepEqual(['fifty_fifty', 'camembert_joker', 'big_leap', 'other_card', null].map(type => count(type as never)), [2, 1, 1, 1, 1]);
 });
 
 test('la roue distribue bien un Grand saut', () => {

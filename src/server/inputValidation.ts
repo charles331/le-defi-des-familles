@@ -15,6 +15,7 @@
  * réseau, testées dans `tests/inputValidation.test.ts`.
  */
 
+import { BONUS_ROSTER } from './bonuses';
 import { AVATARS, PLAYER_COLORS } from '../data/avatars';
 import { BOARD_CATEGORY_COUNT, DEFAULT_BOARD_CATEGORIES } from '../data/boards';
 import {
@@ -212,6 +213,9 @@ function storedId(raw: unknown): string | null {
     : null;
 }
 
+const smallCount = (raw: unknown): number | undefined =>
+  Number.isInteger(raw) && (raw as number) >= 0 && (raw as number) <= 99 ? raw as number : undefined;
+
 const finiteOr = (raw: unknown, fallback: number): number =>
   typeof raw === 'number' && Number.isFinite(raw) ? raw : fallback;
 
@@ -237,7 +241,7 @@ export function reviveStoredPlayer(raw: unknown): Player | null {
   const bonuses: Player['bonuses'] = {};
   if (isPlainObject(raw.bonuses)) {
     for (const [type, count] of Object.entries(raw.bonuses)) {
-      if (['fifty_fifty', 'camembert_joker', 'big_leap'].includes(type)
+      if (BONUS_ROSTER.some(known => known === type)
         && Number.isInteger(count) && (count as number) >= 0 && (count as number) <= 99) {
         bonuses[type as keyof typeof bonuses] = count as number;
       }
@@ -259,6 +263,8 @@ export function reviveStoredPlayer(raw: unknown): Player | null {
     predictionTally: isPlainObject(raw.predictionTally)
       ? { right: finiteOr(raw.predictionTally.right, 0), total: finiteOr(raw.predictionTally.total, 0) }
       : undefined,
+    predictionStreak: smallCount(raw.predictionStreak),
+    wheelSpins: smallCount(raw.wheelSpins),
     totalAnswersCount: finiteOr(raw.totalAnswersCount, 0),
     isConnected: false,
     bonuses,

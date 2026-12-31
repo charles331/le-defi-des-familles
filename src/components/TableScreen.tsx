@@ -6,6 +6,7 @@ import { PredictionReveal, PredictionWaiting } from './Predictions';
 import { AVATARS } from '../data/avatars';
 import { CATEGORIES } from '../data/categories';
 import { resolveBoardCategories } from '../data/boards';
+import { PREDICTION_STREAK_GOAL } from '../server/predictions';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { cardReaderId, isCardReadAloud } from '../server/turnRoles';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
@@ -72,28 +73,29 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   const remaining = useRemainingSeconds(gameState);
   const reducedMotion = usePrefersReducedMotion();
   const [isDieFlying, setIsDieFlying] = useState(false);
-  const wheelSpin = useSurpriseWheel(gameState.surpriseWheel, gameState.bonusAwardedThisTurn);
+  // La même roue pour une case Surprise et pour cinq pronostics justes d'affilée.
+  const predictionWheel = gameState.phase === 'rolling' ? gameState.predictionWheel ?? null : null;
+  const awarded = predictionWheel ? predictionWheel.awarded : gameState.bonusAwardedThisTurn;
+  const wheelSpin = useSurpriseWheel(predictionWheel ?? gameState.surpriseWheel, awarded);
   const boardCategories = resolveBoardCategories(gameState.boardCategories);
 
   const question = gameState.currentQuestion;
   const isEvaluating = gameState.phase === 'evaluating';
   const showCard = Boolean(question) && (isEvaluating || (gameState.phase === 'question' && isCardVisible));
-  const showWheel = showCard && !isEvaluating
+  const showWheel = predictionWheel !== null || (showCard && !isEvaluating
     && gameState.settings.enableBonuses === true
     && gameState.surpriseSpinThisTurn === true
-    && (gameState.questionStartTime ?? null) === null;
+    && (gameState.questionStartTime ?? null) === null);
   const recap = gameState.lastQuestionRecap;
   // Le serveur crédite le bonus dès l'arrivée sur la case Surprise. L'afficher
   // aussitôt dans les scores annoncerait le lot avant que la roue ait tourné.
-  const secretBonus = gameState.surpriseSpinThisTurn === true
-    && (gameState.questionStartTime ?? null) === null
-    && !wheelSpin.settled
-    ? gameState.bonusAwardedThisTurn
-    : null;
+  const isWheelPending = predictionWheel !== null
+    || (gameState.surpriseSpinThisTurn === true && (gameState.questionStartTime ?? null) === null);
+  const secretBonus = isWheelPending && !wheelSpin.settled ? awarded : null;
   const { boxRef, contentRef } = useFitZoom([
     gameState.phase, gameState.lastAnswerResult?.isCorrect, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
     gameState.predictions?.bets.length, gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
-    ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}`),
+    ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}${player.predictionStreak}${player.wheelSpins}`),
   ].join('|'));
 
   // À côté d'une carte, les scores se réduisent à une ligne par paire : la
@@ -110,7 +112,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   useEffect(() => { void prepareFireworks().catch(() => {}); }, []);
   useEffect(() => {
     // Le dé du joueur suivant est lancé : la table doit le voir rouler.
-    if (gameState.phase === 'moving' || gameState.phase === 'game_over') setCelebration(null);
+    if (gameState.phase === 'moving' || gameState.phase === 'game_over' || gameState.predictionWheel) setCelebration(null);
     if (isVerdictOld.current) {
       isVerdictOld.current = false;
       return;
@@ -119,7 +121,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
     setCelebration(verdict.isCorrect && !reducedMotion
       ? { id: question.id, player: activePlayer, wedge: verdict.earnedWedge }
       : null);
-  }, [gameState.phase, question?.id, verdict?.isCorrect]);
+  }, [gameState.phase, question?.id, verdict?.isCorrect, gameState.predictionWheel?.startedAt]);
 
   if (!activePlayer) return null;
 
@@ -158,8 +160,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
             <SurpriseWheelDisc spin={wheelSpin} size={240} pointerColor="#FFFFFF" />
             <p className="text-xl font-black text-white">
               {wheelSpin.settled
-                ? gameState.bonusAwardedThisTurn
-                  ? `🎉 ${BONUS_LOOK[gameState.bonusAwardedThisTurn].label} gagné !`
+                ? awarded
+                  ? `🎉 Gagné : ${BONUS_LOOK[awarded].label} !`
                   : '😅 Case vide — pas de bonus cette fois.'
                 : wheelSpin.spinning
                   ? 'La roue tourne…'
@@ -183,7 +185,9 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                   {!activePlayer.isConnected
                     ? 'a perdu la connexion, on l’attend…'
                     : gameState.phase === 'rolling'
-                      ? 'lance le dé sur son téléphone'
+                      ? gameState.settings.enableBonuses && (activePlayer.wheelSpins ?? 0) > 0
+                        ? '🎡 a gagné un tour de roue en pronostics !'
+                        : 'lance le dé sur son téléphone'
                       : isDieFlying
                         ? 'a lancé le dé…'
                       : gameState.phase === 'moving'
@@ -241,6 +245,9 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                     <p className="text-sm font-semibold text-slate-400">
                       {player.wedges.length}/{gameState.settings.wedgesToWin || 6}
                       {!isCompact && bonuses.map(({ type, count }) => ` · ${BONUS_LOOK[type].emoji} ${count}`)}
+                      {/* La série ne s'affiche qu'à l'approche du but : c'est là qu'elle se suit. */}
+                      {!isCompact && gameState.settings.enableBonuses && (player.predictionStreak ?? 0) >= PREDICTION_STREAK_GOAL - 2
+                        && ` · 🔮 ${player.predictionStreak}/${PREDICTION_STREAK_GOAL}`}
                     </p>
                   </div>
                 </div>
@@ -326,6 +333,8 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
           <p className="rounded-xl bg-pink-500/20 px-3 py-2 text-lg font-black text-pink-100">
             {gameState.activeQuestionBonus.type === 'camembert_joker'
               ? '🧀 Joker ! Une bonne réponse rapporte un camembert'
+              : gameState.activeQuestionBonus.type === 'other_card'
+              ? '🔄 Autre carte ! Voici une nouvelle question'
               : '🎯 50/50 ! Deux mauvaises réponses en moins'}
           </p>
         )}

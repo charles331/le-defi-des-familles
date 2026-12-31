@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
+import { PREDICTION_STREAK_GOAL } from '../server/predictions';
 import { GameState, BoardTile, BonusType, CategoryId, BoardConfig } from '../types';
 import { buildBoard, resolveBoardCategories, resolveTilePath } from '../data/boards';
 import { CATEGORIES } from '../data/categories';
@@ -1343,20 +1345,13 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   </div>
                   <div className="text-[10px] font-medium text-slate-400">
                     {player.wedges.length}/{target} camemberts
-                    {gameState.settings.enableBonuses && (player.bonuses?.fifty_fifty ?? 0) > 0 && (
-                      <span className="ml-1.5 font-bold text-pink-400">
-                        · 🎯 50/50 × {player.bonuses?.fifty_fifty}
+                    {gameState.settings.enableBonuses && BONUS_ROSTER.filter(type => (player.bonuses?.[type] ?? 0) > 0).map(type => (
+                      <span key={type} className="ml-1.5 font-bold" style={{ color: BONUS_LOOK[type].color }}>
+                        · {BONUS_LOOK[type].emoji} {BONUS_LOOK[type].short} × {player.bonuses?.[type]}
                       </span>
-                    )}
-                    {gameState.settings.enableBonuses && (player.bonuses?.camembert_joker ?? 0) > 0 && (
-                      <span className="ml-1.5 font-bold text-amber-400">
-                        · 🧀 Joker × {player.bonuses?.camembert_joker}
-                      </span>
-                    )}
-                    {gameState.settings.enableBonuses && (player.bonuses?.big_leap ?? 0) > 0 && (
-                      <span className="ml-1.5 font-bold text-sky-400">
-                        · 🦘 Saut × {player.bonuses?.big_leap}
-                      </span>
+                    ))}
+                    {gameState.settings.enableBonuses && (player.predictionStreak ?? 0) > 0 && (
+                      <span className="ml-1.5 font-bold text-indigo-300">· 🔮 {player.predictionStreak}/{PREDICTION_STREAK_GOAL}</span>
                     )}
                   </div>
                 </div>

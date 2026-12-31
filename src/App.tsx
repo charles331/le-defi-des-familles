@@ -44,6 +44,9 @@ const GameCanvasBoard = React.lazy(() =>
 const TableScreen = React.lazy(() =>
   import('./components/TableScreen').then(module => ({ default: module.TableScreen }))
 );
+const PredictionWheel = React.lazy(() =>
+  import('./components/PredictionWheel').then(module => ({ default: module.PredictionWheel }))
+);
 const QuestionModal = React.lazy(() =>
   import('./components/QuestionModal').then(module => ({ default: module.QuestionModal }))
 );
@@ -375,7 +378,7 @@ export default function App() {
 
   const handleSubmitAnswer = (optionIndex: number) => {
     if (socket && gameState) {
-      socket.emit('submit-answer', { roomCode: gameState.roomCode, optionIndex });
+      socket.emit('submit-answer', { roomCode: gameState.roomCode, optionIndex, questionId: gameState.currentQuestion?.id });
     }
   };
 
@@ -452,6 +455,18 @@ export default function App() {
   const handleSpinSurpriseWheel = () => {
     if (socket && gameState) {
       socket.emit('spin-surprise-wheel', { roomCode: gameState.roomCode });
+    }
+  };
+
+  const handleSpinPredictionWheel = () => {
+    if (socket && gameState) {
+      socket.emit('spin-prediction-wheel', { roomCode: gameState.roomCode });
+    }
+  };
+
+  const handleClosePredictionWheel = () => {
+    if (socket && gameState) {
+      socket.emit('close-prediction-wheel', { roomCode: gameState.roomCode });
     }
   };
 
@@ -679,6 +694,8 @@ export default function App() {
       {showQuestionModal && gameState.phase === 'question' && gameState.currentQuestion && (
         <React.Suspense fallback={<div className="fixed inset-0 z-50 bg-slate-950" />}>
           <QuestionModal
+            // « Autre carte » change la question en cours de route : tout repart à neuf.
+            key={gameState.currentQuestion.id}
             question={gameState.currentQuestion}
             activePlayer={activePlayer}
             timerSeconds={gameState.settings.timerSeconds}
@@ -750,6 +767,19 @@ export default function App() {
             surpriseSpinThisTurn={gameState.surpriseSpinThisTurn}
             surpriseWheel={gameState.surpriseWheel}
             activeQuestionBonus={gameState.activeQuestionBonus}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Le tour de roue gagné en pronostics, avant le dé. */}
+      {gameState.phase === 'rolling' && gameState.settings.enableBonuses && !gameState.isPaused
+        && (gameState.predictionWheel || (isMyTurn && (activePlayer?.wheelSpins ?? 0) > 0)) && (
+        <React.Suspense fallback={null}>
+          <PredictionWheel
+            gameState={gameState}
+            isMyTurn={isMyTurn}
+            onSpin={handleSpinPredictionWheel}
+            onClose={handleClosePredictionWheel}
           />
         </React.Suspense>
       )}

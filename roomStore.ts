@@ -362,6 +362,8 @@ export function reviveStoredRoom(
       answerUndo: null,
       pendingAnswer: null,
       predictions: null,
+      // Le lot est déjà dans la poche : seule l'animation est perdue.
+      predictionWheel: null,
       settings,
       players,
       customPacks,

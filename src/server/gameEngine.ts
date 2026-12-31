@@ -135,6 +135,7 @@ export function advanceTurn(state: GameState, now: number = Date.now()): void {
   state.bonusAwardedThisTurn = null;
   state.surpriseSpinThisTurn = false;
   state.surpriseWheel = null;
+  state.predictionWheel = null;
   state.activeQuestionBonus = null;
   state.bigLeapThisTurn = null;
   state.readerId = undefined;
@@ -169,6 +170,7 @@ export function resetGameForNewRound(state: GameState): void {
   state.bonusAwardedThisTurn = null;
   state.surpriseSpinThisTurn = false;
   state.surpriseWheel = null;
+  state.predictionWheel = null;
   state.activeQuestionBonus = null;
   state.bigLeapThisTurn = null;
   state.firstPlayerDraw = null;
@@ -186,6 +188,8 @@ export function resetGameForNewRound(state: GameState): void {
     player.totalAnswersCount = 0;
     player.bonuses = {};
     player.predictionTally = undefined;
+    player.predictionStreak = undefined;
+    player.wheelSpins = undefined;
   }
 }
 
@@ -237,6 +241,7 @@ export function removePlayerFromGame(state: GameState, playerId: string): boolea
     state.bonusAwardedThisTurn = null;
     state.surpriseSpinThisTurn = false;
     state.surpriseWheel = null;
+    state.predictionWheel = null;
     state.activeQuestionBonus = null;
     state.bigLeapThisTurn = null;
     state.readerId = undefined;

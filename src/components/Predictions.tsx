@@ -1,5 +1,6 @@
 import React from 'react';
 import { GameState, Player } from '../types';
+import { PREDICTION_STREAK_GOAL, hasJustWonSpin } from '../server/predictions';
 import { AVATARS } from '../data/avatars';
 import { safeCssColor } from '../utils/motion';
 import { soundManager } from '../utils/sound';
@@ -29,10 +30,12 @@ interface PredictionPadProps {
   answererName: string;
   myBet: boolean | null;
   onPredict: (willKnow: boolean) => void;
+  /** Pronostics justes d'affilée ; absent quand les bonus sont coupés. */
+  streak?: number;
 }
 
 /** Sur le téléphone de ceux qui regardent. Le pari se change jusqu'à la réponse. */
-export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBet, onPredict }) => (
+export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBet, onPredict, streak }) => (
   <div className="space-y-2 rounded-2xl border-2 border-indigo-300 bg-indigo-50 p-3 text-center dark:border-indigo-700 dark:bg-indigo-950">
     <p className="text-base font-black text-indigo-950 dark:text-indigo-100">
       {myBet === null ? `Votre pronostic sur ${answererName} ?` : 'C’est noté ! Verdict à la réponse.'}
@@ -55,7 +58,20 @@ export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBe
         </button>
       ))}
     </div>
+    {streak !== undefined && <StreakLine streak={streak} />}
   </div>
+);
+
+/** La série en cours, et ce qu'elle rapporte. */
+export const StreakLine: React.FC<{ streak: number }> = ({ streak }) => (
+  <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm font-bold text-indigo-900 dark:text-indigo-200">
+    <span className="flex gap-1" aria-hidden="true">
+      {Array.from({ length: PREDICTION_STREAK_GOAL }, (_, index) => (
+        <span key={index} className={`h-3 w-3 rounded-full border-2 border-indigo-500 ${index < streak ? 'bg-indigo-500' : ''}`} />
+      ))}
+    </span>
+    Série {streak}/{PREDICTION_STREAK_GOAL} · à {PREDICTION_STREAK_GOAL}, un tour de roue 🎡
+  </p>
 );
 
 /** Avant la réponse : qui a parié, jamais quoi. */
@@ -83,6 +99,13 @@ export const PredictionReveal: React.FC<{ bets: Bets; players: Player[]; isCorre
           <Faces bets={group.bets} players={players} showNames />
         </div>
       ))}
+      {bets.map(bet => players.find(player => player.id === bet.playerId && hasJustWonSpin(player, bet.willKnow, isCorrect)))
+        .filter(player => player !== undefined)
+        .map(player => (
+          <p key={player.id} className="text-base font-black text-amber-300">
+            🎡 {player.name} : {PREDICTION_STREAK_GOAL} d’affilée ! Un tour de roue à son prochain tour
+          </p>
+        ))}
     </div>
   );
 };
