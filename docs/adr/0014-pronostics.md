@@ -1,6 +1,6 @@
 # ADR 0014 — Ceux qui regardent parient
 
-Statut : accepté
+Statut : accepté, complété par l'ADR 0016 (en mode bonus, une série rapporte un tour de roue)
 
 ## Contexte
 

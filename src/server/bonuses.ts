@@ -5,12 +5,14 @@ import { calculateMoves } from './gameEngine';
 export const FIFTY_FIFTY_BONUS = 'fifty_fifty' as const;
 export const CAMEMBERT_JOKER_BONUS = 'camembert_joker' as const;
 export const BIG_LEAP_BONUS = 'big_leap' as const;
+export const OTHER_CARD_BONUS = 'other_card' as const;
 
 /** Bonus qu'un joueur peut détenir et utiliser. */
 export const BONUS_ROSTER: BonusType[] = [
   FIFTY_FIFTY_BONUS,
   CAMEMBERT_JOKER_BONUS,
   BIG_LEAP_BONUS,
+  OTHER_CARD_BONUS,
 ];
 
 /**
@@ -20,16 +22,16 @@ export const BONUS_ROSTER: BonusType[] = [
  * dessine la roue et l'arrête sur le bon quartier).
  *
  * Le Grand saut prend l'un des deux quartiers vides d'origine. Il n'en prend pas
- * un aux trois 50/50 : la roue promet un lot deux fois sur trois, et retirer un
- * 50/50 aurait rendu le lot le plus utile — le seul qui serve sur toutes les
- * cartes — aussi rare que les deux autres.
+ * un aux 50/50, pour que la roue tienne sa promesse d'un lot. « Autre carte » a pris,
+ * lui, l'un des trois 50/50 : il sert sur tous les formats de carte, quand le 50/50 ne
+ * vaut que sur un QCM (ADR 0016).
  */
 export const SURPRISE_WHEEL: (BonusType | null)[] = [
   FIFTY_FIFTY_BONUS,
   BIG_LEAP_BONUS,
   FIFTY_FIFTY_BONUS,
   CAMEMBERT_JOKER_BONUS,
-  FIFTY_FIFTY_BONUS,
+  OTHER_CARD_BONUS,
   null,
 ];
 
@@ -42,10 +44,11 @@ export const SURPRISE_WHEEL: (BonusType | null)[] = [
  * troisième demandait de retrouver les quatre, et un oubli aurait donné un
  * quartier blanc sans emoji, indiscernable d'une case vide.
  */
-export const BONUS_LOOK: Record<BonusType, { emoji: string; label: string; color: string }> = {
-  [FIFTY_FIFTY_BONUS]: { emoji: '🎯', label: '50/50', color: '#ec4899' },
-  [CAMEMBERT_JOKER_BONUS]: { emoji: '🧀', label: 'Joker camembert', color: '#f59e0b' },
-  [BIG_LEAP_BONUS]: { emoji: '🦘', label: 'Grand saut', color: '#38bdf8' },
+export const BONUS_LOOK: Record<BonusType, { emoji: string; label: string; short: string; color: string }> = {
+  [FIFTY_FIFTY_BONUS]: { emoji: '🎯', label: '50/50', short: '50/50', color: '#ec4899' },
+  [CAMEMBERT_JOKER_BONUS]: { emoji: '🧀', label: 'Joker camembert', short: 'Joker', color: '#f59e0b' },
+  [BIG_LEAP_BONUS]: { emoji: '🦘', label: 'Grand saut', short: 'Saut', color: '#38bdf8' },
+  [OTHER_CARD_BONUS]: { emoji: '🔄', label: 'Autre carte', short: 'Autre carte', color: '#a78bfa' },
 };
 
 /** La couleur d'un quartier de la roue, case vide comprise. */
@@ -137,6 +140,39 @@ export function awardSurpriseBonus(
   const player = state.players[state.activePlayerIndex];
   if (!player) return null;
 
+  const outcome = drawWheel(state, player, random);
+  state.bonusAwardedThisTurn = outcome;
+  state.surpriseSpinThisTurn = true;
+  state.surpriseWheel = { slot: wheelSlotFor(outcome, random), startedAt: null };
+  return outcome;
+}
+
+/**
+ * Le tour de roue gagné en pronostics, que le joueur lance avant son dé (ADR 0016).
+ *
+ * Il a son propre état : `surpriseSpinThisTurn` retient le chrono d'une carte, et il n'y en a
+ * pas encore. Le lancer clôt la correction du verdict précédent, comme le dé : elle pourrait
+ * reprendre un tour de roue déjà joué.
+ */
+export function spinPredictionWheel(
+  state: GameState,
+  now: number,
+  random: () => number = Math.random,
+): boolean {
+  if (state.settings.enableBonuses !== true || state.phase !== 'rolling' || state.isPaused) return false;
+  if (state.predictionWheel) return false;
+  const player = state.players[state.activePlayerIndex];
+  if (!player || (player.wheelSpins ?? 0) < 1) return false;
+
+  player.wheelSpins = player.wheelSpins! - 1;
+  const awarded = drawWheel(state, player, random);
+  state.predictionWheel = { slot: wheelSlotFor(awarded, random), startedAt: now, awarded };
+  state.answerUndo = null;
+  return true;
+}
+
+/** Tire un quartier et range le lot dans la poche du joueur. */
+function drawWheel(state: GameState, player: Player, random: () => number): BonusType | null {
   const drawn = SURPRISE_WHEEL[Math.floor(random() * SURPRISE_WHEEL.length)] ?? null;
   // La roue ne remet pas un lot mort. Le joueur qui a déjà tous ses camemberts
   // n'a plus rien à en faire : il repart avec un 50/50, utile jusqu'au bout.
@@ -152,9 +188,6 @@ export function awardSurpriseBonus(
       [outcome]: bonusCount(player, outcome) + 1,
     };
   }
-  state.bonusAwardedThisTurn = outcome;
-  state.surpriseSpinThisTurn = true;
-  state.surpriseWheel = { slot: wheelSlotFor(outcome, random), startedAt: null };
   return outcome;
 }
 

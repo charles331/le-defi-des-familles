@@ -31,7 +31,7 @@ export type QuestionFormat = 'mcq' | 'boolean' | 'open';
  *   carte : les deux autres jouent sur ce qu'on répond, celui-ci sur là où l'on
  *   va — typiquement, atteindre la case camembert qu'on vise depuis trois tours.
  */
-export type BonusType = 'fifty_fifty' | 'camembert_joker' | 'big_leap';
+export type BonusType = 'fifty_fifty' | 'camembert_joker' | 'big_leap' | 'other_card';
 
 export type PlayerBonuses = Partial<Record<BonusType, number>>;
 
@@ -87,6 +87,9 @@ export interface Player {
   correctAnswersCount: number;
   /** Bilan des pronostics de la partie : une mention à la fin, jamais des points. */
   predictionTally?: { right: number; total: number };
+  /** Pronostics justes d'affilée, et tours de roue gagnés ainsi, pas encore joués (ADR 0016). */
+  predictionStreak?: number;
+  wheelSpins?: number;
   totalAnswersCount: number;
   isConnected: boolean;
   /**
@@ -271,7 +274,13 @@ export interface GameState {
    * Les pronostics de ceux qui regardent (`predictions.ts`). `willKnow` manque dans la vue
    * des autres tant que la réponse n'est pas donnée.
    */
-  predictions?: { questionId: string; bets: { playerId: string; willKnow?: boolean }[] } | null;
+  predictions?: {
+    questionId: string;
+    /** `before` : la série d'avant le verdict, pour qu'une correction la rende. Reste au serveur. */
+    bets: { playerId: string; willKnow?: boolean; before?: Pick<Player, 'predictionStreak' | 'wheelSpins'> }[];
+  } | null;
+  /** Le tour de roue des pronostics en cours, avant le dé : quartier, lot et instant du lancer. */
+  predictionWheel?: { slot: number; startedAt: number; awarded: BonusType | null } | null;
   /** L'heure du serveur à l'envoi, pour que chaque appareil s'y cale (`serverClock.ts`). */
   serverNow?: number;
   /** Vue du seul lecteur : le verdict qu'il peut encore corriger. */

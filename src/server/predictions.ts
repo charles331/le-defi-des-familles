@@ -4,6 +4,9 @@ import { cardReaderId, isCardReadAloud } from './turnRoles';
 /** Assez court pour qu'un changement d'avis immédiat ne soit pas perdu. */
 export const PREDICTION_MIN_INTERVAL_MS = 200;
 
+/** Tant de pronostics justes d'affilée valent un tour de roue, en mode bonus (ADR 0016). */
+export const PREDICTION_STREAK_GOAL = 5;
+
 /**
  * Les pronostics : ceux qui regardent parient que le joueur saura, ou non (ADR 0014).
  *
@@ -50,7 +53,7 @@ export function visiblePredictions(state: GameState, viewerId: string): GameStat
   return {
     questionId: predictions.questionId,
     bets: state.phase === 'evaluating'
-      ? predictions.bets
+      ? predictions.bets.map(({ playerId, willKnow }) => ({ playerId, willKnow }))
       : predictions.bets.map(bet => (bet.playerId === viewerId ? bet : { playerId: bet.playerId })),
   };
 }
@@ -69,7 +72,24 @@ export function tallyPredictions(state: GameState, questionId: string, isCorrect
       right: Math.max(0, tally.right + (bet.willKnow === isCorrect ? sign : 0)),
       total: Math.max(0, tally.total + sign),
     };
+    if (state.settings.enableBonuses !== true) continue;
+    if (sign === -1) {
+      Object.assign(player, bet.before);
+      continue;
+    }
+    // Seule une carte où l'on a parié compte : jouer, lire ou s'abstenir ne casse rien.
+    const { predictionStreak = 0, wheelSpins = 0 } = player;
+    bet.before = { predictionStreak, wheelSpins };
+    const streak = bet.willKnow === isCorrect ? predictionStreak + 1 : 0;
+    const isWon = streak >= PREDICTION_STREAK_GOAL;
+    player.predictionStreak = isWon ? 0 : streak;
+    player.wheelSpins = wheelSpins + (isWon ? 1 : 0);
   }
+}
+
+/** Ce pari-ci vient-il de compléter la série ? Seule façon d'être à zéro après un pari juste. */
+export function hasJustWonSpin(player: Player | undefined, willKnow: boolean | undefined, isCorrect: boolean): boolean {
+  return Boolean(player && willKnow === isCorrect && player.predictionStreak === 0 && (player.wheelSpins ?? 0) > 0);
 }
 
 /** Ceux qui ont le plus souvent vu juste ; à égalité, avec le moins de paris. */

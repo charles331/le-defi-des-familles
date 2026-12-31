@@ -359,6 +359,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const showTimer = effectiveTimerSeconds > 0 && !isAnswered;
   const fiftyFiftyCount = activePlayer.bonuses?.fifty_fifty ?? 0;
   const jokerCount = activePlayer.bonuses?.camembert_joker ?? 0;
+  const otherCardCount = activePlayer.bonuses?.other_card ?? 0;
   const jokerArmed = activeQuestionBonus?.type === 'camembert_joker';
   // Un 50/50 ne sert qu'aux QCM (il faut au moins deux distracteurs) ; le Joker
   // vaut pour tous les formats.
@@ -368,7 +369,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // consommer — ici elle évite d'abord de le proposer.
   const jokerCanEarn = jokerBlocked === null;
   const jokerUsable = jokerCount > 0 && jokerCanEarn;
-  const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable;
+  const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable || otherCardCount > 0;
 
   const wheelSpin = useSurpriseWheel(surpriseWheel, bonusAwardedThisTurn);
   // La roue est un rituel d'avant-question : jamais après la réponse. Sans le
@@ -586,6 +587,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               answererName={activePlayer.name}
               myBet={predictions?.bets.find(bet => bet.playerId === currentUserId)?.willKnow ?? null}
               onPredict={onPredict}
+              streak={bonusesEnabled ? allPlayers.find(player => player.id === currentUserId)?.predictionStreak ?? 0 : undefined}
             />
           )}
 
@@ -595,6 +597,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             <div className="rounded-xl border border-pink-300/70 bg-pink-50/70 p-2 text-center text-[11px] font-black text-pink-900 dark:border-pink-800 dark:bg-pink-950/30 dark:text-pink-200">
               {activeQuestionBonus.type === 'camembert_joker'
                 ? '🧀 Joker armé : une bonne réponse rapporte un camembert !'
+                : activeQuestionBonus.type === 'other_card'
+                ? '🔄 Autre carte : voici une nouvelle question.'
                 : '🎯 50/50 utilisé : deux mauvaises réponses ont été éliminées.'}
             </div>
           )}
@@ -905,7 +909,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             >
               <Gift className="h-4 w-4" /> Utiliser un bonus
               <span className="rounded-full bg-pink-500 px-1.5 text-[11px] font-black text-white">
-                {(isMcqFormat ? fiftyFiftyCount : 0) + jokerCount}
+                {(isMcqFormat ? fiftyFiftyCount : 0) + (jokerUsable ? jokerCount : 0) + otherCardCount}
               </span>
             </button>
           </div>
@@ -1024,7 +1028,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 <>
                   <p className="text-center text-base font-black text-slate-900 dark:text-white">
                     {bonusAwardedThisTurn
-                      ? `🎉 ${BONUS_LOOK[bonusAwardedThisTurn].label} gagné !`
+                      ? `🎉 Gagné : ${BONUS_LOOK[bonusAwardedThisTurn].label} !`
                       : '😅 Case vide — pas de bonus cette fois.'}
                   </p>
                   {isMyTurn ? (
@@ -1106,6 +1110,20 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-pink-900 dark:text-pink-100">50/50 × {fiftyFiftyCount}</span>
                     <span className="block text-[11px] font-semibold text-pink-700 dark:text-pink-300">Élimine deux mauvaises réponses</span>
+                  </span>
+                </button>
+              )}
+
+              {otherCardCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { soundManager.playClick(); onUseBonus('other_card'); setBonusPickerOpen(false); }}
+                  className="tap-target flex w-full items-center gap-3 rounded-xl border-2 border-violet-300 bg-violet-50 p-3 text-left hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40"
+                >
+                  <span className="text-2xl">🔄</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-black text-violet-900 dark:text-violet-100">Autre carte × {otherCardCount}</span>
+                    <span className="block text-[11px] font-semibold text-violet-700 dark:text-violet-300">Change la question, dans la même catégorie</span>
                   </span>
                 </button>
               )}

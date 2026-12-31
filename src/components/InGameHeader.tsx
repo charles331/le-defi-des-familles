@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { GameState } from '../types';
 import { soundManager } from '../utils/sound';
 import { AVATARS } from '../data/avatars';
@@ -45,10 +46,8 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
   const bonusHolder = gameState.settings.isLocalMode
     ? gameState.players[gameState.activePlayerIndex]
     : gameState.players.find(player => player.id === currentUserId);
-  const myFiftyFifty = bonusHolder?.bonuses?.fifty_fifty ?? 0;
-  const myJoker = bonusHolder?.bonuses?.camembert_joker ?? 0;
-  const myLeap = bonusHolder?.bonuses?.big_leap ?? 0;
-  const showBonusChip = bonusesEnabled && (myFiftyFifty > 0 || myJoker > 0 || myLeap > 0);
+  const myBonuses = BONUS_ROSTER.filter(type => (bonusHolder?.bonuses?.[type] ?? 0) > 0);
+  const showBonusChip = bonusesEnabled && myBonuses.length > 0;
   const [isMuted, setIsMuted] = useState(soundManager.getMuted());
   const [copied, setCopied] = useState(false);
   const [showPlayersDrawer, setShowPlayersDrawer] = useState(false);
@@ -218,11 +217,9 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               // Sur un téléphone, la liste sous le plateau les montre déjà : ici, ils
               // poussaient « Règles » et « Quitter » hors de l’écran.
               className="flex max-sm:hidden items-center gap-1 rounded-xl border border-pink-500/40 bg-pink-500/10 px-2 py-1.5 text-xs font-black text-pink-200"
-              title="Vos bonus. 50/50 et Joker : pendant votre question. Grand saut : une fois le dé posé."
+              title="Vos bonus. 50/50, Joker et Autre carte : pendant votre question. Grand saut : une fois le dé posé."
             >
-              {myFiftyFifty > 0 && <span>🎯 {myFiftyFifty}</span>}
-              {myJoker > 0 && <span>🧀 {myJoker}</span>}
-              {myLeap > 0 && <span>🦘 {myLeap}</span>}
+              {myBonuses.map(type => <span key={type}>{BONUS_LOOK[type].emoji} {bonusHolder?.bonuses?.[type]}</span>)}
             </div>
           )}
 

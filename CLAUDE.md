@@ -226,6 +226,13 @@ Points de vigilance connus :
   sans toucher ni à l'un ni à l'autre, et la caméra serait restée braquée sur une
   case devenue inatteignable. Quand c'est possible, **dériver plutôt qu'effacer** :
   un aperçu validé contre `possibleMoves` ne peut pas être en retard sur l'état.
+- « Autre carte » (`useOtherCardBonus`, ADR 0016) change `currentQuestion` **au milieu** de la
+  phase `question` : tout état local d'une carte dépend de `question.id` (la carte porte
+  cette clé), et tout champ qui décrit la carte en cours s'efface aussi là.
+- Cinq pronostics justes d'affilée valent un tour de roue (`predictionStreak`, `wheelSpins`,
+  ADR 0016), joué en phase `rolling` avant le dé. `predictionWheel` décrit *cette* roue :
+  tout chemin qui lance le dé ou passe le tour l'efface. Une correction de verdict rend la
+  série d'avant (`bet.before`), et lancer la roue clôt la correction, comme le dé.
 - La roue surprise suit la même grammaire que le dé : le serveur retient le
   **quartier** (`surpriseWheel.slot`, décidé sur la case Surprise) et l'**instant**
   du lancer (`startedAt`, posé sur le geste du joueur). Le client ne tire rien —
@@ -291,7 +298,8 @@ Points de vigilance connus :
 - Les réactions sont offertes à ceux qui regardent (`isOnlooker`), jamais au lecteur ni à
   celui qui répond pendant la question : le lecteur a la solution.
 - Les pronostics (ADR 0014) sont secrets jusqu'au verdict : `visiblePredictions` retire
-  `willKnow` de la vue des autres. Ils ne touchent jamais au score.
+  `willKnow` de la vue des autres. Ils ne touchent jamais au score : ils ne rapportent
+  qu'un tour de roue, et seulement en mode bonus.
 - Le fond de l'écran est la couleur du **joueur actif** (`TurnBackdrop`, ADR 0013) ; la
   catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
   teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un

@@ -15,6 +15,7 @@ import {
 } from './firstPlayerDraw';
 import { rollDie } from './diceThrow';
 import { createGameStateView, isDesignatedReader } from './gameStateView';
+import { useOtherCardBonus } from './otherCard';
 import { PREDICTION_MIN_INTERVAL_MS, placePrediction } from './predictions';
 import { answerAtTimeout, judgeAnswer } from './answerRules';
 import { describeRecoveredSeat, mergeSeatInto, normalizeSeatName, transferSeatReferences } from './seats';
@@ -51,8 +52,10 @@ import { ABSENT_TURN_GRACE_MS, handOverAbsentReader, skipAbsentActivePlayer } fr
 import { pickQuestionForPlayer } from './questionSelection';
 import {
   BIG_LEAP_BONUS,
+  OTHER_CARD_BONUS,
   BONUS_ROSTER,
   awardSurpriseBonus,
+  spinPredictionWheel,
   useBonus,
   useLeapBonus,
   wheelSlotFor,
@@ -1399,6 +1402,7 @@ export function attachGameSocketServer(
       room.gameState.bonusAwardedThisTurn = null;
       room.gameState.surpriseSpinThisTurn = false;
       room.gameState.surpriseWheel = null;
+      room.gameState.predictionWheel = null;
       room.gameState.activeQuestionBonus = null;
       room.gameState.bigLeapThisTurn = null;
 
@@ -1528,6 +1532,25 @@ export function attachGameSocketServer(
       persist();
     });
 
+    // La roue gagnée en pronostics, avant le dé. Un geste, sans résultat : le serveur tire.
+    on('spin-prediction-wheel', (data: { roomCode: string }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !isPlayerAllowedToAct(room, socket.id)) return;
+      if (!spinPredictionWheel(room.gameState, Date.now())) return;
+      emitGameState(room);
+      persist();
+    });
+
+    // Refermée par le joueur actif, pour toute la table.
+    on('close-prediction-wheel', (data: { roomCode: string }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || isPaused(room) || !isPlayerAllowedToAct(room, socket.id)) return;
+      if (room.gameState.phase !== 'rolling' || !room.gameState.predictionWheel) return;
+      room.gameState.predictionWheel = null;
+      emitGameState(room);
+      persist();
+    });
+
     // Fin de la roue surprise : le joueur actif démarre le minuteur pour toute la
     // table, une fois la roue arrêtée et le bonus révélé. Idempotent et réservé au
     // joueur actif — c'est lui qui donne le rythme, les autres écrans referment leur
@@ -1577,6 +1600,8 @@ export function attachGameSocketServer(
         // l'écran de tout le monde en phase `moving` : pas de message de tour, qui
         // ne s'affiche qu'en phase de lancer et arriverait donc trop tard.
         if (!useLeapBonus(room.gameState, board)) return;
+      } else if (data.bonusType === OTHER_CARD_BONUS) {
+        if (!useOtherCardBonus(room.gameState, Date.now())) return;
       } else if (!useBonus(room.gameState, data.bonusType as BonusType)) {
         return;
       }
@@ -1609,13 +1634,15 @@ export function attachGameSocketServer(
         : { questionId: room.gameState.currentQuestion.id, optionIndex: data.optionIndex };
     });
 
-    on('submit-answer', (data: { roomCode: string; optionIndex: number }) => {
+    on('submit-answer', (data: { roomCode: string; optionIndex: number; questionId?: unknown }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || room.gameState.phase !== 'question' || !room.gameState.currentQuestion) return;
       if (isPaused(room)) return;
       if (!isPlayerAllowedToAnswer(room, socket.id)) return;
       if (!Number.isInteger(data.optionIndex) || data.optionIndex < -1 || data.optionIndex > 3) return;
       if (room.gameState.activeQuestionBonus?.hiddenOptionIndexes.includes(data.optionIndex)) return;
+      // « Autre carte » jouée à l'instant : ce verdict jugeait la précédente.
+      if (data.questionId !== undefined && data.questionId !== room.gameState.currentQuestion.id) return;
 
       // Carte ouverte jugée par le lecteur seul, minuteur appliqué ici et non
       // plus seulement dans le navigateur (answerRules.ts).
