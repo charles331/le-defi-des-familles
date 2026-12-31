@@ -321,6 +321,14 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
               : `📵 ${reader.name} a perdu la connexion : un autre joueur lira la carte s’il ne revient pas`}
           </p>
         )}
+        {/* Un camembert est en jeu : toute la table doit le savoir avant la réponse. */}
+        {gameState.activeQuestionBonus && !result && (
+          <p className="rounded-xl bg-pink-500/20 px-3 py-2 text-lg font-black text-pink-100">
+            {gameState.activeQuestionBonus.type === 'camembert_joker'
+              ? '🧀 Joker ! Une bonne réponse rapporte un camembert'
+              : '🎯 50/50 ! Deux mauvaises réponses en moins'}
+          </p>
+        )}
         <p className="text-2xl font-black leading-snug text-white">{typeset(question.question)}</p>
 
         {format !== 'open' ? (

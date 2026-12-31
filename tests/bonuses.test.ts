@@ -8,6 +8,7 @@ import {
   awardSurpriseBonus,
   bonusCount,
   fiftyFiftyCount,
+  jokerBlock,
   jokerCanEarnWedge,
   useBonus,
   useLeapBonus,
@@ -146,6 +147,27 @@ test('a joker that cannot earn anything is not consumed', () => {
   assert.equal(state.activeQuestionBonus, undefined);
   // Il reste en poche pour une case dont le camembert manque encore.
   assert.equal(bonusCount(state.players[0], 'camembert_joker'), 1);
+});
+
+test('le Joker ne se dépense pas sur une case qui donne déjà son camembert', () => {
+  const state = createGameState();
+  state.settings.enableBonuses = true;
+  state.settings.wedgesToWin = 6;
+  const tiles = buildBoard(state.settings.boardType, state.boardCategories).tiles;
+  const player = state.players[0];
+  player.bonuses = { camembert_joker: 1 };
+  player.currentTileId = tiles.find(tile => tile.type === 'camembert')!.id;
+  assert.equal(jokerBlock(state), 'wedge_tile');
+  assert.equal(useBonus(state, 'camembert_joker'), false);
+  assert.equal(bonusCount(player, 'camembert_joker'), 1);
+
+  // C'est la catégorie de la case qui compte, comme au verdict.
+  const plain = tiles.find(tile => tile.type === 'category' && tile.categoryId !== state.currentQuestion!.categoryId)!;
+  player.currentTileId = plain.id;
+  player.wedges = [plain.categoryId!];
+  assert.equal(jokerBlock(state), 'already_owned');
+  player.wedges = [state.currentQuestion!.categoryId];
+  assert.equal(jokerBlock(state), null);
 });
 
 test('the wheel hands a 50/50 instead of a dead joker', () => {

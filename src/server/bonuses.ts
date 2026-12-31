@@ -1,4 +1,5 @@
 import { BoardConfig, BonusType, CategoryId, GameState, Player } from '../types';
+import { buildBoard } from '../data/boards';
 import { calculateMoves } from './gameEngine';
 
 export const FIFTY_FIFTY_BONUS = 'fifty_fifty' as const;
@@ -63,10 +64,6 @@ export const EMPTY_SLOT_COLOR = '#e2e8f0';
  *  - le joueur a déjà tous les camemberts qu'il lui faut pour gagner ;
  *  - il possède déjà celui de la catégorie posée à ce tour-ci — le joker le
  *    rejouerait à vide, alors qu'il vaudra son prix sur une autre case.
- *
- * La case camembert n'est volontairement pas exclue : le joker y ferait doublon,
- * mais le joueur qui l'arme quand même n'y perd rien, la bonne réponse lui
- * rapportant de toute façon le camembert.
  */
 export function jokerCanEarnWedge(
   wedges: readonly CategoryId[],
@@ -75,6 +72,26 @@ export function jokerCanEarnWedge(
 ): boolean {
   if (wedges.length >= wedgesToWin) return false;
   return !wedges.includes(questionCategoryId);
+}
+
+/**
+ * Pourquoi le Joker ne servirait à rien sur la carte en cours, ou `null` s'il sert.
+ *
+ * La catégorie est celle de la **case**, comme au verdict : un niveau épuisé peut y poser
+ * une carte d'une autre catégorie. Et une case camembert donne déjà le sien : le Joker y
+ * partait pour rien.
+ */
+export function jokerBlock(
+  state: Pick<GameState, 'players' | 'activePlayerIndex' | 'settings' | 'boardCategories' | 'currentQuestion'>,
+): 'all_wedges' | 'already_owned' | 'wedge_tile' | null {
+  const player = state.players[state.activePlayerIndex];
+  if (!player || !state.currentQuestion) return null;
+  const tile = buildBoard(state.settings.boardType, state.boardCategories).tiles
+    .find(candidate => candidate.id === player.currentTileId);
+  const { wedgesToWin } = state.settings;
+  if (player.wedges.length >= wedgesToWin) return 'all_wedges';
+  if (!jokerCanEarnWedge(player.wedges, tile?.categoryId || state.currentQuestion.categoryId, wedgesToWin)) return 'already_owned';
+  return tile?.type === 'camembert' || tile?.isCamembert ? 'wedge_tile' : null;
 }
 
 export function bonusCount(player: Player, type: BonusType): number {
@@ -178,13 +195,7 @@ export function useBonus(
   } else if (type === CAMEMBERT_JOKER_BONUS) {
     // Un joker qui ne peut rien rapporter n'est pas consommé : il reste en poche
     // pour une case dont le camembert manque encore.
-    if (!jokerCanEarnWedge(
-      player.wedges,
-      state.currentQuestion.categoryId,
-      state.settings.wedgesToWin,
-    )) {
-      return false;
-    }
+    if (jokerBlock(state) !== null) return false;
   } else {
     return false;
   }

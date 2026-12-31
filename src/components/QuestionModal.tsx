@@ -9,7 +9,7 @@ import { LiveSpotlight } from './LiveSpotlight';
 import { resolveReaderId } from '../server/turnRoles';
 import { typeset, typesetExplanation } from '../utils/displayText';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
-import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
+import { BONUS_LOOK, jokerBlock } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
 import { REACTION_EMOJIS } from '../config/reactions';
 import { useReadingSeconds } from '../utils/useReadingSeconds';
@@ -66,7 +66,8 @@ interface QuestionModalProps {
   /** Le joueur actif lance la roue ; le serveur en retient l'instant pour tous. */
   onSpinSurpriseWheel?: () => void;
   /** Nombre de camemberts requis pour gagner : dit si le Joker sert encore. */
-  wedgesToWin?: number;
+  /** Ce qui rendrait le Joker inutile sur cette carte (`jokerBlock`). */
+  jokerBlocked?: ReturnType<typeof jokerBlock>;
   bonusesEnabled?: boolean;
   bonusAwardedThisTurn?: BonusType | null;
   surpriseSpinThisTurn?: boolean;
@@ -102,7 +103,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   onReviseVerdict,
   onSurpriseWheelDone,
   onSpinSurpriseWheel,
-  wedgesToWin = 6,
+  jokerBlocked = null,
   bonusesEnabled = false,
   bonusAwardedThisTurn = null,
   surpriseSpinThisTurn = false,
@@ -365,7 +366,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // celui qui les a tous, ou qui possède déjà celui de cette catégorie, le
   // dépenserait à vide. La même règle vaut côté serveur, qui refuse de le
   // consommer — ici elle évite d'abord de le proposer.
-  const jokerCanEarn = jokerCanEarnWedge(activePlayer.wedges, question.categoryId, wedgesToWin);
+  const jokerCanEarn = jokerBlocked === null;
   const jokerUsable = jokerCount > 0 && jokerCanEarn;
   const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable;
 
@@ -1133,8 +1134,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                       Joker camembert × {jokerCount}
                     </span>
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      {activePlayer.wedges.length >= wedgesToWin
-                        ? 'Vous avez déjà tous vos camemberts : gardez-le, il ne rapporterait rien.'
+                      {jokerBlocked === 'all_wedges'
+                        ? 'Vous avez déjà tous vos camemberts : il ne rapporterait rien.'
+                        : jokerBlocked === 'wedge_tile'
+                        ? 'Cette case donne déjà un camembert. Gardez-le pour une autre.'
                         : 'Vous avez déjà le camembert de cette catégorie. Il servira sur une autre case.'}
                     </span>
                   </span>

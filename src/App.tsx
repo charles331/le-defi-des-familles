@@ -13,6 +13,7 @@ import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
+import { jokerBlock } from './server/bonuses';
 import { canPredict, isOnlooker } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
@@ -703,7 +704,7 @@ export default function App() {
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
             onSpinSurpriseWheel={handleSpinSurpriseWheel}
-            wedgesToWin={gameState.settings.wedgesToWin}
+            jokerBlocked={jokerBlock(gameState)}
             bonusesEnabled={gameState.settings.enableBonuses === true}
             bonusAwardedThisTurn={gameState.bonusAwardedThisTurn}
             surpriseSpinThisTurn={gameState.surpriseSpinThisTurn}
@@ -743,7 +744,7 @@ export default function App() {
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
             onSpinSurpriseWheel={handleSpinSurpriseWheel}
-            wedgesToWin={gameState.settings.wedgesToWin}
+            jokerBlocked={jokerBlock(gameState)}
             bonusesEnabled={gameState.settings.enableBonuses === true}
             bonusAwardedThisTurn={gameState.bonusAwardedThisTurn}
             surpriseSpinThisTurn={gameState.surpriseSpinThisTurn}
