@@ -4,7 +4,8 @@ import { soundManager } from '../utils/sound';
 import { AVATARS } from '../data/avatars';
 import { normalizeSeatName } from '../server/seats';
 import { GAME_NAME } from '../config/brand';
-import { Volume2, VolumeX, Copy, Check, Users, HelpCircle, LogOut, Share2, Pause, Play } from 'lucide-react';
+import { useFullscreen } from '../utils/useFullscreen';
+import { Volume2, VolumeX, Copy, Check, Users, HelpCircle, LogOut, Share2, Pause, Play, Menu, Maximize, Minimize } from 'lucide-react';
 
 interface InGameHeaderProps {
   gameState: GameState;
@@ -19,6 +20,11 @@ interface InGameHeaderProps {
   onRemovePlayer?: (playerId: string) => void;
   /** L'organisateur réunit un doublon avec le siège qu'il aurait dû retrouver. */
   onMergePlayer?: (sourcePlayerId: string, targetPlayerId: string) => void;
+  /**
+   * Tablette : une rangée au bas de la colonne des scores au lieu d'un bandeau. Il
+   * prenait 65 px sur toute la largeur, donc autant au côté du plateau.
+   */
+  isCompact?: boolean;
 }
 
 export const InGameHeader: React.FC<InGameHeaderProps> = ({
@@ -29,6 +35,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
   currentUserId,
   onRemovePlayer,
   onMergePlayer,
+  isCompact = false,
 }) => {
   const isPaused = gameState.isPaused === true;
   // Bonus conservés, affichés en permanence pour qu'un joueur sache toujours
@@ -46,6 +53,10 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
   const [copied, setCopied] = useState(false);
   const [showPlayersDrawer, setShowPlayersDrawer] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const fullscreen = useFullscreen();
+  // Depuis la tablette, ce que le menu ouvre se lit aussi d'un bras de distance.
+  const dialogScale = isCompact ? 'tablet-ui' : '';
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   // Retirer quelqu'un se confirme : le geste est irréversible et, si c'était son
   // tour, il rend la main au joueur suivant.
@@ -68,6 +79,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
       if (event.key !== 'Escape') return;
       setShowPlayersDrawer(false);
       setShowRules(false);
+      setShowMenu(false);
       setShowLeaveConfirm(false);
       setPlayerToRemove(null);
       setSeatToHandBack(null);
@@ -105,7 +117,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
   return (
     <>
       {isPaused && (
-        <div className="w-full bg-sky-600 text-white text-center text-xs sm:text-sm font-bold px-3 py-2 z-30">
+        <div className={`w-full bg-sky-600 text-white text-center font-bold px-3 py-2 z-30 ${isCompact ? 'rounded-2xl text-base' : 'text-xs sm:text-sm'}`}>
           ⏸️ Partie en pause
           <span className="font-normal opacity-90">
             {isHost
@@ -114,6 +126,61 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
           </span>
         </div>
       )}
+      {isCompact ? (
+        <nav aria-label="Commandes de la partie" className="relative flex shrink-0 items-center gap-2">
+          <button
+            onClick={handleCopyInviteLink}
+            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-1.5 font-mono text-[15px] font-bold text-amber-300"
+            title="Copier le lien d'invitation avec le code"
+          >
+            <span className="truncate">{gameState.roomCode}</span>
+            {copied ? <Check className="h-4 w-4 shrink-0 text-emerald-400" /> : <Share2 className="h-4 w-4 shrink-0" />}
+          </button>
+          {onTogglePause && gameState.phase !== 'game_over' && (
+            <button
+              onClick={() => { soundManager.playClick(); onTogglePause(); }}
+              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${isPaused ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-200'}`}
+              title={isPaused ? 'Reprendre la partie' : 'Mettre en pause (le salon est gardé 4 h)'}
+            >
+              {isPaused ? <Play className="h-6 w-6" /> : <Pause className="h-6 w-6" />}
+            </button>
+          )}
+          <button
+            onClick={() => setShowMenu(open => !open)}
+            aria-expanded={showMenu}
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-slate-200"
+            title="Menu"
+          >
+            <Menu className="h-6 w-6" />
+          </button>
+          {showMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+              <div className="absolute bottom-16 right-0 z-50 w-72 space-y-1 rounded-3xl border border-slate-700 bg-slate-900 p-2 shadow-2xl">
+                {[
+                  ...(fullscreen.isSupported ? [{
+                    label: fullscreen.isActive ? 'Quitter le plein écran' : 'Plein écran',
+                    icon: fullscreen.isActive ? <Minimize className="h-6 w-6" /> : <Maximize className="h-6 w-6" />,
+                    run: fullscreen.toggle,
+                  }] : []),
+                  { label: isMuted ? 'Activer le son' : 'Couper le son', icon: isMuted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />, run: handleToggleMute },
+                  { label: `Joueurs (${gameState.players.length})`, icon: <Users className="h-6 w-6" />, run: () => setShowPlayersDrawer(true) },
+                  { label: 'Règles du jeu', icon: <HelpCircle className="h-6 w-6" />, run: () => setShowRules(true) },
+                  { label: 'Quitter la partie', icon: <LogOut className="h-6 w-6 text-red-400" />, run: () => setShowLeaveConfirm(true) },
+                ].map(item => (
+                  <button
+                    key={item.label}
+                    onClick={() => { setShowMenu(false); item.run(); }}
+                    className="flex h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-lg font-bold text-slate-100 hover:bg-slate-800"
+                  >
+                    {item.icon} {item.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </nav>
+      ) : (
       <header className="w-full bg-slate-900 border-b border-slate-800 px-3 py-2.5 flex items-center justify-between text-white z-20">
         {/* App Title & Room Code */}
         <div className="flex items-center gap-2">
@@ -217,10 +284,11 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
           </button>
         </div>
       </header>
+      )}
 
       {/* Confirmation Modal to Stop Game */}
       {showLeaveConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 animate-fadeIn">
+        <div className={`fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 animate-fadeIn ${dialogScale}`}>
           <div className="my-auto bg-slate-900 border border-red-500/40 rounded-3xl p-6 max-w-md w-full text-white space-y-5 shadow-2xl">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-red-500/20 border border-red-500/30 flex items-center justify-center text-red-400">
@@ -241,7 +309,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 onClick={() => setShowLeaveConfirm(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors"
+                className="px-4 py-2.5 min-h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors"
               >
                 Continuer à jouer
               </button>
@@ -250,7 +318,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                   setShowLeaveConfirm(false);
                   onLeaveGame();
                 }}
-                className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-lg transition-colors flex items-center gap-1.5"
+                className="px-4 py-2.5 min-h-11 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs shadow-lg transition-colors flex items-center gap-1.5"
               >
                 <LogOut className="w-4 h-4" />
                 Oui, quitter la partie
@@ -262,8 +330,8 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
 
       {/* Players Drawer Modal */}
       {showPlayersDrawer && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end animate-fadeIn">
-          <div className="w-full max-w-xs bg-slate-900 h-full p-5 space-y-4 border-l border-slate-800 text-white flex flex-col justify-between">
+        <div className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end animate-fadeIn ${dialogScale}`}>
+          <div className="w-full max-w-sm overflow-y-auto bg-slate-900 h-full p-5 space-y-4 border-l border-slate-800 text-white flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-extrabold text-base flex items-center gap-2">
@@ -299,7 +367,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                         </div>
                         <div>
                           <div className="font-bold text-xs">{p.name} {p.isHost && '👑'}</div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-xs text-slate-400">
                             Difficulté : {p.difficulty} | Camemberts : {p.wedges.length}/{gameState.settings.wedgesToWin}
                             {!p.isConnected && ' · déconnecté'}
                           </div>
@@ -346,19 +414,19 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                   faut-il qu'on sache que c'est possible. */}
               <button
                 onClick={handleCopyInviteLink}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 py-2.5 min-h-11 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
                 Inviter quelqu’un maintenant
               </button>
-              <p className="px-1 text-[10px] leading-snug text-slate-400">
+              <p className="px-1 text-xs leading-snug text-slate-400">
                 Un joueur peut rejoindre la partie en cours avec ce lien, une fois
                 que vous l’avez accepté : il démarre au centre du plateau, sans
                 camembert, et joue au tour suivant.
               </p>
               <button
                 onClick={() => setShowPlayersDrawer(false)}
-                className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-xs"
+                className="w-full py-2.5 min-h-11 bg-slate-800 hover:bg-slate-700 rounded-xl font-bold text-xs"
               >
                 Fermer
               </button>
@@ -369,7 +437,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
 
       {/* À qui rendre un siège déconnecté, quand son occupant est revenu en double */}
       {seatToHandBack && (
-        <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 animate-fadeIn">
+        <div className={`fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 animate-fadeIn ${dialogScale}`}>
           <div className="my-auto w-full max-w-md space-y-4 rounded-3xl border border-amber-500/40 bg-slate-900 p-6 text-white shadow-2xl">
             <h3 className="text-lg font-black">
               Rendre la place de {seatToHandBack.name} à qui ?
@@ -404,12 +472,12 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                       <div className="flex items-center gap-1.5 text-xs font-bold">
                         {candidate.name} {candidate.isHost && '👑'}
                         {normalizeSeatName(candidate.name) === normalizeSeatName(seatToHandBack.name) && (
-                          <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black text-amber-200">
+                          <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-black text-amber-200">
                             même prénom
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-xs text-slate-400">
                         Difficulté : {candidate.difficulty} | Camemberts : {candidate.wedges.length}/{gameState.settings.wedgesToWin}
                       </div>
                     </div>
@@ -420,7 +488,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
             <div className="flex items-center justify-end pt-1">
               <button
                 onClick={() => setSeatToHandBack(null)}
-                className="rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                className="rounded-xl bg-slate-800 px-4 py-2.5 min-h-11 text-xs font-bold text-slate-200 hover:bg-slate-700"
               >
                 Annuler
               </button>
@@ -431,7 +499,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
 
       {/* Confirmation du retrait d'un joueur par l'organisateur */}
       {playerToRemove && (
-        <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 animate-fadeIn">
+        <div className={`fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 animate-fadeIn ${dialogScale}`}>
           <div className="my-auto w-full max-w-md space-y-5 rounded-3xl border border-red-500/40 bg-slate-900 p-6 text-white shadow-2xl">
             <h3 className="text-lg font-black">Retirer {playerToRemove.name} ?</h3>
             <p className="text-sm leading-relaxed text-slate-300">
@@ -442,7 +510,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
             <div className="flex items-center justify-end gap-3 pt-1">
               <button
                 onClick={() => setPlayerToRemove(null)}
-                className="rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                className="rounded-xl bg-slate-800 px-4 py-2.5 min-h-11 text-xs font-bold text-slate-200 hover:bg-slate-700"
               >
                 Annuler
               </button>
@@ -452,7 +520,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                   onRemovePlayer?.(playerToRemove.id);
                   setPlayerToRemove(null);
                 }}
-                className="rounded-xl bg-red-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-red-500"
+                className="rounded-xl bg-red-600 px-4 py-2.5 min-h-11 text-xs font-bold text-white hover:bg-red-500"
               >
                 Retirer de la partie
               </button>
@@ -463,7 +531,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
 
       {/* Rules Modal */}
       {showRules && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4">
+        <div className={`fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center overflow-y-auto p-4 ${dialogScale}`}>
           <div className="my-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full text-white space-y-4">
             <h3 className="text-lg font-black text-amber-400 flex items-center gap-2">
               📜 Règles du jeu

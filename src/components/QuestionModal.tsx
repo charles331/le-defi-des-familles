@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { TurnBackdrop } from './TurnBackdrop';
+import { AVATARS } from '../data/avatars';
 import { ActiveQuestionBonus, BonusType, Question, Player, CategoryId } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
@@ -9,7 +11,7 @@ import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
 import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
-import { Timer, CheckCircle2, XCircle, Sparkles, HelpCircle, ArrowRight, Eye, EyeOff, BookOpen, Gift } from 'lucide-react';
+import { Timer, CheckCircle2, XCircle, Sparkles, HelpCircle, ArrowRight, Eye, EyeOff, BookOpen, Gift, Undo2 } from 'lucide-react';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -32,8 +34,10 @@ interface QuestionModalProps {
   isMyTurn: boolean;
   isReaderMode?: boolean;
   isLocalMode?: boolean;
-  /** Mode tablette : l'énoncé est déjà lu par toute la table sur l'écran du milieu. */
+  /** Mode tablette : la question se lit au milieu de la table, pas sur ce téléphone. */
   isCardOnTable?: boolean;
+  /** La tablette a perdu la connexion : la question ne s'y lit plus, le lecteur la donne. */
+  isTableScreenOffline?: boolean;
   /** Partie en pause : le serveur décalera le décompte à la reprise, l'écran l'arrête. */
   isPaused?: boolean;
   /** Présent pour l'organisateur seul : la carte recouvre l'en-tête, et son bouton. */
@@ -41,8 +45,12 @@ interface QuestionModalProps {
   allPlayers?: Player[];
   currentUserId?: string;
   onSubmitAnswer: (optionIndex: number) => void;
+  /** La réponse touchée, avant validation ; `-1` quand elle est annulée. */
+  onSelectAnswer?: (optionIndex: number) => void;
   onUseBonus: (bonusType: BonusType) => void;
   onNextTurn: () => void;
+  /** Fourni au seul lecteur, quand le verdict peut encore se corriger. */
+  onReviseVerdict?: (isCorrect: boolean) => void;
   /** Le joueur actif signale la fin de la roue surprise pour lancer le minuteur. */
   onSurpriseWheelDone?: () => void;
   /** Le joueur actif lance la roue ; le serveur en retient l'instant pour tous. */
@@ -67,14 +75,17 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   isReaderMode = false,
   isLocalMode = false,
   isCardOnTable = false,
+  isTableScreenOffline = false,
   isPaused = false,
   onResume,
   allPlayers = [],
   readerId: pinnedReaderId,
   currentUserId,
   onSubmitAnswer,
+  onSelectAnswer,
   onUseBonus,
   onNextTurn,
+  onReviseVerdict,
   onSurpriseWheelDone,
   onSpinSurpriseWheel,
   wedgesToWin = 6,
@@ -155,9 +166,16 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // la question »), les QCM et les Vrai/Faux n'en avaient aucun. Faute de lecteur,
   // la carte s'affiche donc normalement, comme hors mode lecteur.
   //
-  // Devant la tablette non plus : l'énoncé s'affiche au milieu de la table, et le
-  // cacher sur le seul téléphone de celui qui répond n'aurait aucun sens.
-  const isCardMasked = Boolean(isReaderMode && !isCardOnTable && isIActivePlayer && !lastAnswerResult && readerId !== null);
+  // Devant la tablette, tous les téléphones se taisent sauf celui du lecteur :
+  // l'énoncé est au milieu de la table (`isQuestionOffPhones`).
+  const isCardMasked = !lastAnswerResult && !isIReader && Boolean(
+    isCardOnTable || (isReaderMode && isIActivePlayer && readerId !== null),
+  );
+  // Quatre grandes touches, et rien à lire : les yeux restent sur la table.
+  const showsAnswerPad = isCardMasked && isCardOnTable && !isOpenFormat;
+  const questionPlace = isTableScreenOffline
+    ? `${readerPlayer.name} lit la question à voix haute.`
+    : 'La question est sur la tablette.';
   const isAnswered = lastAnswerResult !== null;
   // Case Surprise : tant que la roue n'est pas terminée, le serveur laisse
   // `questionStartTime` à null. Le minuteur reste alors gelé sur toute la table
@@ -202,14 +220,12 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     return effectiveTimerSeconds;
   });
   const timeLeftRef = useRef(timeLeft);
-  const selectedIdxRef = useRef(selectedIdx);
   const submitAnswerRef = useRef(onSubmitAnswer);
   const answerRoleRef = useRef({ isIActivePlayer, isIReader });
 
   // The interval below deliberately stays stable for the whole question. Refs
-  // give it the latest selection/callback without tearing it down every second.
+  // give it the latest role/callback without tearing it down every second.
   timeLeftRef.current = timeLeft;
-  selectedIdxRef.current = selectedIdx;
   submitAnswerRef.current = onSubmitAnswer;
   answerRoleRef.current = { isIActivePlayer, isIReader };
 
@@ -243,8 +259,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         clearInterval(interval);
         const { isIActivePlayer: canActiveAnswer, isIReader: canReaderAnswer } = answerRoleRef.current;
         if ((canActiveAnswer || canReaderAnswer) && !lastAnswerResult) {
-          const timedAnswer = selectedIdxRef.current ?? -1;
-          submitAnswerRef.current(timedAnswer);
+          // Le serveur connaît le choix en cours : le premier téléphone à sonner ne
+          // parle pas pour l'autre.
+          submitAnswerRef.current(-1);
         }
       } else if (remaining <= 6) {
         soundManager.playTick();
@@ -267,6 +284,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const handleOptionClick = (idx: number) => {
     if (lastAnswerResult) return;
     setSelectedIdx(idx);
+    onSelectAnswer?.(idx);
     soundManager.playClick();
   };
 
@@ -282,7 +300,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     } else {
       soundManager.playWrong();
     }
-  }, [lastAnswerResult?.playerId, lastAnswerResult?.selectedOption]);
+  }, [lastAnswerResult?.playerId, lastAnswerResult?.selectedOption, lastAnswerResult?.isCorrect]);
 
   useEffect(() => {
     setLocalReaderReady(false);
@@ -369,7 +387,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-slate-950 animate-fadeIn sm:items-center sm:p-4">
+    <div className="fixed inset-0 isolate z-50 flex justify-center bg-slate-950 animate-fadeIn sm:items-center sm:p-4">
+      <TurnBackdrop player={activePlayer} />
       {showLocalReaderGate && (
         <div className="absolute inset-0 z-20 flex items-start justify-center overflow-y-auto bg-slate-950/95 p-4">
           <div className="my-auto w-full max-w-md space-y-4 rounded-3xl border-2 border-amber-500/50 bg-slate-900 p-5 text-center shadow-2xl">
@@ -397,7 +416,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           the action bar stay put while only the question area scrolls, so the
           options and the validate button are always reachable — the card used to
           overflow a 667 px iPhone with no way to scroll to its bottom. */}
-      <div role="dialog" aria-modal="true" aria-label={`Question pour ${activePlayer.name}`} className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-4 sm:border-slate-200 sm:shadow-2xl dark:sm:border-slate-800">
+      <div role="dialog" aria-modal="true" aria-label={`Question pour ${activePlayer.name}`} className="relative flex h-full max-h-dvh w-full max-w-xl flex-col overflow-hidden border-4 border-t-0 bg-white dark:bg-slate-900 sm:h-auto sm:max-h-[92dvh] sm:rounded-3xl sm:border-t-4 sm:shadow-2xl" style={{ borderColor: category.color }}>
 
         {/* La carte recouvre le bandeau de pause : sans rappel ici, on validait une
             réponse que le serveur ignorait, sans savoir pourquoi. */}
@@ -425,7 +444,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           style={{ backgroundColor: category.color }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 text-xl">💡</span>
+            {/* La carte porte la couleur de la catégorie ; la pastille, celle du joueur. */}
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-white text-lg"
+              style={{ backgroundColor: activePlayer.color }}
+              aria-hidden="true"
+            >
+              {AVATARS.find(a => a.id === activePlayer.avatarId)?.emoji || '🦁'}
+            </span>
             <div className="min-w-0">
               <p className="truncate text-[11px] font-black uppercase tracking-widest">
                 {category.name}
@@ -497,7 +523,20 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
          <div className="my-auto space-y-3">
 
-          {isCardMasked ? (
+          {isCardMasked && isCardOnTable ? (
+            <div className="space-y-1 py-2 text-center">
+              <p className="text-xl font-black leading-tight text-slate-900 dark:text-white">
+                {isIActivePlayer
+                  ? isOpenFormat ? '🗣️ Répondez à voix haute' : 'Votre réponse ?'
+                  : `${activePlayer.name} réfléchit…`}
+              </p>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                {isOpenFormat && isIActivePlayer && readerId !== null
+                  ? `${questionPlace} ${readerPlayer.name} validera votre réponse.`
+                  : questionPlace}
+              </p>
+            </div>
+          ) : isCardMasked ? (
             <div className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-purple-400 bg-purple-50/80 p-3 dark:border-purple-800 dark:bg-purple-950/40">
               <span className="shrink-0 text-2xl">🎴</span>
               <div className="min-w-0">
@@ -515,14 +554,6 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           ) : (
             <p className="text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-lg">
               {typeset(question.question)}
-            </p>
-          )}
-
-          {/* La consigne vivait dans l'encadré « Carte masquée », qui n'existe pas
-              devant la tablette : celui qui répond n'avait plus rien à faire. */}
-          {isOpenFormat && !isAnswered && isIActivePlayer && !isCardMasked && !canJudgeOpen && readerId !== null && (
-            <p className="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50 p-3 text-base font-bold leading-snug text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
-              🗣️ Répondez à voix haute. {readerPlayer.name} validera votre réponse.
             </p>
           )}
 
@@ -685,7 +716,37 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               carte V/F les propose) et le lecteur voit ainsi d'emblée le type de
               carte. Seule la BONNE réponse reste cachée derrière le maintien de
               « Révéler ». Masquée uniquement pour les cartes ouvertes. */}
-          {!isOpenFormat && (
+          {showsAnswerPad && isIActivePlayer && (
+            <div className="grid grid-cols-2 gap-3">
+              {question.options.map((option, idx) => {
+                const isEliminated = hiddenOptionIndexes.includes(idx);
+                const isSelected = selectedIdx === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    disabled={isEliminated}
+                    aria-pressed={isSelected}
+                    aria-label={isEliminated ? `Réponse ${LETTERS[idx]} éliminée` : isMcqFormat ? `Réponse ${LETTERS[idx]}` : option}
+                    onClick={() => handleOptionClick(idx)}
+                    className={`flex h-[clamp(5.5rem,19dvh,10rem)] items-center justify-center rounded-3xl border-4 font-black transition-colors active:scale-[0.97] ${
+                      isMcqFormat ? 'text-6xl' : 'text-3xl'
+                    } ${
+                      isEliminated
+                        ? 'border-dashed border-slate-300 text-slate-300 line-through dark:border-slate-800 dark:text-slate-700'
+                        : isSelected
+                          ? 'border-amber-500 bg-amber-400 text-slate-950'
+                          : 'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
+                    }`}
+                  >
+                    {isMcqFormat ? LETTERS[idx] : option}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {!isOpenFormat && !showsAnswerPad && (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {question.options.map((opt, idx) => {
               const isEliminated = hiddenOptionIndexes.includes(idx) && !isAnswered;
@@ -759,6 +820,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 lastAnswerResult.isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'
               }`}>
                 {lastAnswerResult.isCorrect ? '✅ Bonne réponse !' : '❌ Raté !'}
+                {lastAnswerResult.isRevised && <span className="text-sm font-bold"> · verdict corrigé</span>}
               </p>
 
               {/* Earned Wedge Celebration Banner */}
@@ -818,6 +880,16 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             pour passer au joueur suivant. */}
         {canAnswer && !(isOpenFormat && !isAnswered) && (
           <div className="shrink-0 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900/95">
+            {isAnswered && onReviseVerdict && lastAnswerResult && (
+              <button
+                type="button"
+                onClick={() => onReviseVerdict(!lastAnswerResult.isCorrect)}
+                className="tap-target mb-2 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-slate-300 py-2.5 text-sm font-black text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
+              >
+                <Undo2 className="h-4 w-4" />
+                {lastAnswerResult.isCorrect ? 'Corriger : c’était raté' : 'Corriger : c’était bon'}
+              </button>
+            )}
             {isAnswered ? (
               <button
                 onClick={() => {
@@ -837,6 +909,16 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               </button>
             ) : (
               <>
+                <div className="flex gap-2">
+                {selectedIdx !== null && (
+                  <button
+                    type="button"
+                    onClick={() => { soundManager.playClick(); setSelectedIdx(null); onSelectAnswer?.(-1); }}
+                    className="tap-target shrink-0 rounded-2xl border-2 border-slate-300 px-4 text-sm font-black text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Annuler
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={selectedIdx === null}
@@ -849,6 +931,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                       ? `Valider la réponse ${LETTERS[selectedIdx]}`
                       : `Valider : ${question.options[selectedIdx]}`}
                 </button>
+                </div>
                 <p className="mt-1.5 hidden text-center text-[11px] text-slate-500 sm:block dark:text-slate-400">
                   Vous pouvez changer de choix avant de valider.
                 </p>

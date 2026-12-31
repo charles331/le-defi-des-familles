@@ -800,7 +800,7 @@ export const GASTRONOMIE_QUESTIONS: Question[] = [
     options: ["Le caramel mou", "Le chewing-gum", "La sucette", "La guimauve"],
     correctAnswerIndex: 2,
     difficulty: "enfant",
-    explanation: "Le saviez-vous ? En Belgique, certains disent aussi « sucette » pour la tétine des bébés, de quoi rigoler !"
+    explanation: "Le saviez-vous ? En France, « sucette » désigne aussi la tétine des bébés ; en Belgique, on dit plutôt « tutte »."
   },
   {
     id: "gas_090",

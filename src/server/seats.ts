@@ -74,6 +74,26 @@ export function findAbandonedSeat(state: GameState, name: string): Player | null
 }
 
 /**
+ * Fait suivre à un siège tout ce que l'état de la partie range sous son identifiant.
+ *
+ * Une seule liste pour tous les chemins de retour : un Joker camembert armé restait au
+ * nom de l'ancien socket, et la bonne réponse donnée après une coupure ne rapportait
+ * pas son camembert.
+ */
+export function transferSeatReferences(state: GameState, previousId: string, nextId: string): void {
+  if (previousId === nextId) return;
+  transferFirstPlayerRoll(state, previousId, nextId);
+  // Le lecteur de la carte revenu à temps la retrouve sous sa nouvelle connexion.
+  if (state.readerId === previousId) state.readerId = nextId;
+  if (state.winnerId === previousId) state.winnerId = nextId;
+  const undo = state.answerUndo;
+  if (undo?.readerId === previousId) undo.readerId = nextId;
+  for (const holder of [state.activeQuestionBonus, state.lastAnswerResult, undo, undo?.activeQuestionBonus]) {
+    if (holder?.playerId === previousId) holder.playerId = nextId;
+  }
+}
+
+/**
  * Fusionne un doublon dans le siège qu'il aurait dû retrouver : l'appareil du
  * doublon reprend le siège d'origine — camemberts, pion, score, statistiques —
  * et le doublon disparaît de la table.
@@ -110,7 +130,7 @@ export function mergeSeatInto(
 
   seat.id = sourceId;
   seat.isConnected = true;
-  transferFirstPlayerRoll(state, targetId, sourceId);
+  transferSeatReferences(state, targetId, sourceId);
 
   return { seat, previousSeatId: targetId };
 }

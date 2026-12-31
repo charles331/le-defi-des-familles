@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { GameState } from '../types';
+import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
 import { soundManager } from '../utils/sound';
 import { Trophy, Crown, Sparkles, RotateCcw, Home } from 'lucide-react';
@@ -51,7 +52,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 bg-slate-950 animate-fadeIn">
+    <div className={`fixed inset-0 isolate z-50 flex items-start justify-center overflow-y-auto p-4 bg-slate-950 animate-fadeIn ${gameState.isTableScreen ? 'tablet-ui' : ''}`}>
+      <TurnBackdrop player={winner} />
       <div className="relative my-auto w-full max-w-lg bg-slate-900 border-4 border-amber-500 rounded-3xl p-6 shadow-2xl text-white text-center space-y-6">
         
         {/* Crown & Trophy Header */}
@@ -115,7 +117,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             L’organisateur peut relancer une partie ou ramener la table au salon.
           </p>
         ) : (
-        <div className="flex flex-col sm:flex-row gap-3 pt-2">
+        <div className="sticky bottom-0 flex flex-col gap-3 bg-slate-900 py-2 sm:flex-row">
           <button
             onClick={onPlayAgain}
             className="flex-1 py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm rounded-2xl flex items-center justify-center gap-2 shadow-xl transition-all"

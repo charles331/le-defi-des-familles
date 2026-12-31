@@ -8,6 +8,7 @@ import {
   answersDesignateSameThing,
   comparableFactText,
   isPersonNameLotteryCard,
+  isTextbookPrompt,
   paraphrasesSameFact,
   promptGivesAwayQuantity,
   quotesAnswerProperName,
@@ -633,4 +634,28 @@ test('une quantité déduite, absente de l’énoncé, reste une bonne carte', (
     donneLeNombre('Combien de côtés compte un octogone ?', '8', '6', '10', '12'),
     false,
   );
+});
+
+test('une consigne de manuel est refusée', () => {
+  for (const prompt of [
+    'Quelle création est associée au baroque ?',
+    'Quelles œuvres sont souvent associées au cubisme ?',
+    'Si l’on cite Monet, à quel courant pense-t-on ?',
+    'À quel courant rattache-t-on Les Nymphéas ?',
+    'Quel mouvement français associe-t-on aux films de Truffaut ?',
+    'Dans cette liste, quelle œuvre est de Rubens ?',
+  ]) {
+    assert.equal(isTextbookPrompt(prompt), true, prompt);
+  }
+});
+
+test('une vraie question sur une œuvre ou un courant reste permise', () => {
+  for (const prompt of [
+    'Quel mouvement de peinture cherchait à capter la lumière en plein air ?',
+    'À qui s’est associé Jean Neuhaus pour ouvrir sa boutique ?',
+    'Quel gâteau chinois est associé à la fête de la Mi-Automne ?',
+    'Que font les deux figures ailées dans La Naissance de Vénus ?',
+  ]) {
+    assert.equal(isTextbookPrompt(prompt), false, prompt);
+  }
 });

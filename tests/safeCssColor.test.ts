@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FALLBACK_PLAYER_COLOR, luminance, safeCssColor, shade, tint, withAlpha } from '../src/utils/motion';
+import { PLAYER_COLORS } from '../src/data/avatars';
+import { ambientColor, FALLBACK_PLAYER_COLOR, luminance, safeCssColor, shade, tint, withAlpha } from '../src/utils/motion';
 
 test('safeCssColor refuse la charge d’injection qui refermait le dégradé', () => {
   const payload = 'red 0%,red 100%),url(https://evil.example/t.png),linear-gradient(red';
@@ -37,4 +38,15 @@ test('les helpers de couleur ne plantent plus sur une couleur absurde', () => {
   assert.match(withAlpha('url(x)', 0.5), /^rgba\(\d+, \d+, \d+, 0\.5\)$/);
   // La forme courte reste développée comme avant.
   assert.equal(withAlpha('#f00', 1), 'rgba(255, 0, 0, 1)');
+});
+
+test('ambientColor écarte le noir et le blanc, invisibles ou éblouissants en plein écran', () => {
+  assert.equal(ambientColor('#000000'), FALLBACK_PLAYER_COLOR);
+  assert.equal(ambientColor('#ffffff'), FALLBACK_PLAYER_COLOR);
+  assert.equal(ambientColor('url(x)'), FALLBACK_PLAYER_COLOR);
+  assert.equal(ambientColor(undefined), FALLBACK_PLAYER_COLOR);
+});
+
+test('ambientColor garde telle quelle chaque couleur proposée aux joueurs', () => {
+  for (const { value } of PLAYER_COLORS) assert.equal(ambientColor(value), value.toLowerCase());
 });

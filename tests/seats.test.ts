@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRecoveredSeat, findAbandonedSeat, mergeSeatInto, normalizeSeatName } from '../src/server/seats';
+import { describeRecoveredSeat, findAbandonedSeat, mergeSeatInto, normalizeSeatName, transferSeatReferences } from '../src/server/seats';
 import { createGameState, createPlayer } from './fixtures';
 
 // La partie signalée : Christelle perd le réseau avec quatre camemberts, revient
@@ -161,4 +161,19 @@ test('sans lancer sur le siège d\'origine, celui du doublon reste valable', () 
   const rolls = state.firstPlayerDraw!.rolls;
   assert.equal(rolls.length, 1);
   assert.equal(rolls[0].value, 5);
+});
+
+test('un Joker armé, un verdict et une victoire suivent le joueur qui se reconnecte', () => {
+  const state = createGameState({
+    players: [createPlayer('ancien'), createPlayer('lea')],
+    activeQuestionBonus: { type: 'camembert_joker', playerId: 'ancien', hiddenOptionIndexes: [] },
+    lastAnswerResult: { playerId: 'ancien', isCorrect: true, selectedOption: 0, earnedWedge: null },
+    winnerId: 'ancien',
+    readerId: 'lea',
+  });
+  transferSeatReferences(state, 'ancien', 'nouveau');
+  assert.equal(state.activeQuestionBonus?.playerId, 'nouveau');
+  assert.equal(state.lastAnswerResult?.playerId, 'nouveau');
+  assert.equal(state.winnerId, 'nouveau');
+  assert.equal(state.readerId, 'lea', 'les autres ne bougent pas');
 });

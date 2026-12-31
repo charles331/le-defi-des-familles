@@ -31,8 +31,8 @@ budgets de formes interdites. Les détecteurs vivent dans `src/data/questionRule
 et sont couverts par `tests/questionRules.test.ts`.
 
 Voir `docs/adr/0001` (architecture éditoriale), `docs/adr/0004` (niveau ado et note
-de fun) et `docs/adr/0006` (socle des niveaux jeunes) pour le *pourquoi* de chaque
-règle.
+de fun), `docs/adr/0006` (socle des niveaux jeunes) et `docs/adr/0011` (qualité des
+cartes adultes) pour le *pourquoi* de chaque règle.
 
 ### Ajouter des cartes, plutôt qu'en remplacer
 
@@ -85,6 +85,13 @@ comme « question impossible et vraiment pas fun ».
 - Une carte dont l'énoncé **décrit** sa réponse est bonne, même avec quatre noms
   propres : « Quel dieu grec règne sur les mers, armé de son trident ? ». La
   description *est* le chemin. Ne pas « corriger » ces cartes.
+- Pas de consigne de manuel : « Quelle création est associée à… ? », « À quel courant
+  rattache-t-on… ? ». Plus de cent cartes d'art en sortaient ; `isTextbookPrompt` les
+  refuse.
+- Des mauvais choix écrits **pour la carte**, qu'on pourrait défendre à table. Une
+  liste qui ressert d'une carte à l'autre fait deviner la bonne réponse ; l'audit
+  plafonne la réutilisation d'un même mauvais choix.
+- Autant de « Faux » que de « Vrai » : un lot de Vrai/Faux s'équilibre à l'écriture.
 - Jamais quatre millésimes voisins. L'année a sa place dans l'énoncé.
 - Une carte de quantité ne porte pas son nombre dans l'énoncé. « Combien de joueurs
   compte une équipe de rugby à sept ? » se recopie — signalé en partie, « la réponse
@@ -129,8 +136,10 @@ Huit paires signalées restent acceptées, listées et justifiées une par une d
 abricot orange. **Ajouter une entrée à cette liste est une décision éditoriale**, à
 discuter avant de l'écrire.
 
-Le report d'un niveau à l'autre est réglé : les cent quatorze cartes qui reposaient,
-plus haut, un fait déjà posé plus bas sont réécrites (`crossLevelRewrites.ts`).
+Le report d'un niveau à l'autre a été traité en deux passes. Les cent quatorze cartes qui reposaient,
+plus haut, un fait déjà posé plus bas sont réécrites (`crossLevelRewrites.ts`), puis celles que la paraphrase
+cachait au rapprochement textuel (`qualiteNiveauxRewrites.ts`) — l'audit ne sait pas
+voir ces dernières, elles se cherchent à l'œil.
 C'est toujours la carte du **niveau supérieur** qui cède : une carte enfant qui
 demande la capitale de la France est à sa place, c'est la carte adulte qui la recopie
 qui ne l'est pas.
@@ -256,6 +265,27 @@ Points de vigilance connus :
   l'organisateur parmi les joueurs, ni lui accorder une action de jeu parce qu'il est
   organisateur. Côté client, `gameState.isTableScreen` vient du serveur : ne pas le
   déduire. `gameState.players` peut aussi être vide.
+- En mode tablette, l'énoncé n'est que sur la tablette et chez le lecteur
+  (`isQuestionOffPhones`) : tout ajout à `QuestionModal` qui cite la question doit
+  passer par `isCardMasked`. Le plateau y change de taille entre le jeu et une carte ;
+  ne pas le ramener à une taille unique. Tout écran ouvert depuis la tablette porte la
+  classe `.tablet-ui`, qui le grossit : dessiné pour un téléphone, il y est illisible.
+- Un verdict se corrige (ADR 0012) : `resolveAnswer` garde l'état d'avant dans
+  `answerUndo` et la correction **rejoue** la réponse. Tout nouvel effet d'une réponse
+  sur un joueur doit entrer dans `before`, et tout chemin qui lance le dé ou change
+  l'ordre de la table doit effacer `answerUndo`.
+- **Deux téléphones ne sont jamais à la même heure**, et sonnent rarement ensemble. Toute
+  heure envoyée par le serveur passe par `toDeviceClock` avant d'être comparée à
+  `Date.now()` ; et à la fin du temps, c'est le serveur qui tranche, avec la réponse
+  touchée (`pendingAnswer`), pas le premier appareil arrivé.
+- Un joueur qui revient change d'identifiant : tout nouveau champ de `GameState` qui en
+  porte un s'ajoute à `transferSeatReferences` (`src/server/seats.ts`).
+- Le fond de l'écran est la couleur du **joueur actif** (`TurnBackdrop`, ADR 0013) ; la
+  catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
+  teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un
+  écran plein cadre qui le monte doit porter `isolate`.
+- Une case camembert se reconnaît à son **socle doré plein** et à son porte-camemberts :
+  un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la
   solution aux clients qui ne doivent pas la voir. Toute donnée sensible ajoutée à
   `GameState` doit y être filtrée.

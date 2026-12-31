@@ -26,7 +26,7 @@ Jusqu'ici, l'organisateur était toujours un joueur.
    assis, ou une tablette sans rôle. Il exclut le mode local.
 4. **Le plateau n'est jamais recouvert** : la carte, la roue et les scores s'affichent
    à côté (paysage) ou dessous (portrait).
-5. **La carte n'est plus masquée sur le téléphone de celui qui répond**, même en mode
+5. *(Remplacé, voir le complément « première partie réelle ».)* **La carte n'est plus masquée sur le téléphone de celui qui répond**, même en mode
    lecteur : toute la table la lit sur la tablette. Le lecteur garde seul la réponse.
 
 ## Conséquences
@@ -48,3 +48,25 @@ Jusqu'ici, l'organisateur était toujours un joueur.
   il laissait un enfant entrer au niveau adulte sans le savoir.
 - **Une coupure de réseau se dit** sur tous les écrans, après une seconde.
 - Au-delà de trois pions sur une case, ils se rangent sur deux rangs plus petits.
+
+## Complément du 30 décembre 2026 — première partie réelle
+
+Signalé en jouant : la question s'affichait aussi sur le téléphone de celui qui
+répond, et le plateau était trop petit.
+
+- **La décision 5 est renversée.** Pendant la réflexion, la question est sur la
+  tablette et chez le lecteur, nulle part ailleurs. Celui qui répond n'a que de grandes
+  touches (A à D, Vrai / Faux). C'est un choix de jeu, pas un secret : l'énoncé reste
+  dans l'état envoyé au téléphone, seule la solution en est retirée.
+- **La carte revient sur les téléphones si personne ne peut la donner**
+  (`isQuestionOffPhones`) : tablette éteinte et aucun lecteur. Le serveur dit si la
+  tablette est là (`isTableScreenOnline`).
+- **Le plateau a deux tailles.** Il prend toute la hauteur tant qu'on y joue et ne se
+  resserre que le temps d'une carte. Une taille unique le condamnait à celle du pire
+  moment. Le bandeau du haut a disparu : code, pause et menu sont au bas de la colonne.
+- **Plein écran** dans le menu : la directive `fullscreen` passe à `self`.
+- **Les commandes se lisent d'un bras de distance.** Signalé en partie : menu
+  « illisible et inutilisable ». Salon, tirage, menu, liste des joueurs, règles, demandes
+  d'entrée et victoire grossissent d'un bloc selon la taille de l'écran (`.tablet-ui`,
+  `src/index.css`) : aucun texte sous 12 px, aucun bouton sous 44 px. Tout nouvel écran
+  ouvert depuis la tablette doit porter cette classe.

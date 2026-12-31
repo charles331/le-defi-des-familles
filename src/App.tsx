@@ -12,11 +12,16 @@ import {
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
+import { toDeviceClock } from './utils/serverClock';
+import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
+import { soundManager } from './utils/sound';
+import { VerdictRevisionBar } from './components/VerdictRevisionBar';
+import { isQuestionOffPhones } from './server/tableScreen';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
 import { OfflineBanner } from './components/OfflineBanner';
 import { useWakeLock } from './utils/wakeLock';
@@ -57,6 +62,7 @@ export default function App() {
   // Le verdict du tirage d'ouverture reste affiché après la bascule en « rolling »,
   // le temps que la table voie qui commence et pourquoi.
   const [showDrawResult, setShowDrawResult] = useState<boolean>(false);
+  const lastRevisionRef = useRef<number>(0);
   const wasDrawingRef = useRef<boolean>(false);
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
@@ -183,7 +189,7 @@ export default function App() {
     };
 
     newSocket.on('room-created', (data: { roomCode: string; player: Player; gameState: GameState; generationToken?: string; sessionToken?: string }) => {
-      setGameState(data.gameState);
+      setGameState(toDeviceClock(data.gameState));
       setGenerationToken(data.generationToken ?? '');
       if (data.player?.id) setCurrentUserId(data.player.id);
       setErrorMessage(null);
@@ -193,7 +199,7 @@ export default function App() {
 
     newSocket.on('room-joined', (data: { roomCode: string; player: Player; gameState: GameState; generationToken?: string; sessionToken?: string }) => {
       setPendingSeatRequest(null);
-      setGameState(data.gameState);
+      setGameState(toDeviceClock(data.gameState));
       setGenerationToken(data.generationToken ?? '');
       if (data.player?.id) setCurrentUserId(data.player.id);
       setErrorMessage(null);
@@ -202,7 +208,7 @@ export default function App() {
     });
 
     newSocket.on('game-state-update', (updatedState: GameState) => {
-      setGameState(updatedState);
+      setGameState(toDeviceClock(updatedState));
       const rawSession = localStorage.getItem('tp_fam_session');
       if (rawSession) {
         try {
@@ -368,6 +374,23 @@ export default function App() {
     }
   };
 
+  const handleSelectAnswer = (optionIndex: number) => {
+    if (socket && gameState) {
+      socket.emit('select-answer', { roomCode: gameState.roomCode, optionIndex });
+    }
+  };
+
+  const handleReviseVerdict = (isCorrect: boolean) => {
+    // Le bouton propose l'inverse du verdict affiché : un double appui corrigeait, puis
+    // annulait la correction. Le verrou vit ici, car la carte se remonte entre les deux.
+    if (Date.now() - lastRevisionRef.current < 1500) return;
+    if (socket && gameState) {
+      lastRevisionRef.current = Date.now();
+      soundManager.playClick();
+      socket.emit('revise-verdict', { roomCode: gameState.roomCode, isCorrect });
+    }
+  };
+
   const handleUseBonus = (bonusType: BonusType) => {
     if (socket && gameState) {
       socket.emit('use-bonus', { roomCode: gameState.roomCode, bonusType });
@@ -457,11 +480,11 @@ export default function App() {
   // Au-dessus de tous les écrans : une demande peut arriver au salon comme en
   // pleine partie, et l'attente commence avant d'avoir un état de partie.
   const seatRequestLayer = (
-    <>
+    <div className={isTableScreen ? 'tablet-ui absolute' : 'absolute'}>
       <SeatRequestBanner requests={seatRequests} onAnswer={handleAnswerSeatRequest} />
       <SeatRequestWaiting pending={pendingSeatRequest} onCancel={handleCancelSeatRequest} />
       <OfflineBanner visible={isOffline} />
-    </>
+    </div>
   );
 
   // Render Lobby if not in active game or in lobby phase
@@ -496,15 +519,19 @@ export default function App() {
   // Personne ne touche la tablette : elle revient au plateau dès que le dé part.
   const showsDrawVerdict = showDrawResult && !(isTableScreen && gameState.phase !== 'rolling');
   if (gameState.phase === 'first_player_roll' || showsDrawVerdict) {
+    const drawHeader = (
+      <InGameHeader
+        gameState={gameState}
+        onLeaveGame={handleLeaveGame}
+        onTogglePause={handleTogglePause}
+        isHost={isHostPlayer}
+        isCompact={isTableScreen}
+      />
+    );
     return (
-      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} bg-slate-950 text-slate-100 flex flex-col`}>
+      <div className={`${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'} isolate bg-slate-950 text-slate-100 flex flex-col`}>
         {seatRequestLayer}
-        <InGameHeader
-          gameState={gameState}
-          onLeaveGame={handleLeaveGame}
-          onTogglePause={handleTogglePause}
-          isHost={isHostPlayer}
-        />
+        {!isTableScreen && drawHeader}
         <React.Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
@@ -522,24 +549,21 @@ export default function App() {
             isTableScreen={isTableScreen}
           />
         </React.Suspense>
+        {/* Sur la tablette, les commandes gardent leur place du bas, comme en jeu. */}
+        {isTableScreen && <div className="p-2 pt-0">{drawHeader}</div>}
       </div>
     );
   }
+
+  const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
 
   // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
   // recouvrent, et aucune commande de jeu n'y est montée.
   if (isTableScreen) {
     return (
-      <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+      <div className="isolate flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
+        <TurnBackdrop player={activePlayer} />
         {seatRequestLayer}
-        <InGameHeader
-          gameState={gameState}
-          onLeaveGame={handleLeaveGame}
-          onTogglePause={handleTogglePause}
-          isHost
-          onRemovePlayer={handleRemovePlayer}
-          onMergePlayer={handleMergePlayer}
-        />
         <React.Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">
@@ -547,7 +571,21 @@ export default function App() {
             </div>
           }
         >
-          <TableScreen gameState={gameState} isCardVisible={showQuestionModal} />
+          <TableScreen
+            gameState={gameState}
+            isCardVisible={showQuestionModal}
+            menu={(
+              <InGameHeader
+                gameState={gameState}
+                onLeaveGame={handleLeaveGame}
+                onTogglePause={handleTogglePause}
+                isHost
+                onRemovePlayer={handleRemovePlayer}
+                onMergePlayer={handleMergePlayer}
+                isCompact
+              />
+            )}
+          />
           {gameState.phase === 'game_over' && (
             <VictoryModal
               gameState={gameState}
@@ -562,7 +600,6 @@ export default function App() {
     );
   }
 
-  const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
   const isMyTurn = activePlayer?.id === currentUserId || gameState.settings.isLocalMode || (activePlayer?.id?.startsWith('local_') ?? false);
   // Once a full-screen card covers the board there is no reason to keep its
   // SVG filters, Motion animations and pawn effects mounted underneath it.
@@ -574,7 +611,8 @@ export default function App() {
   const readAloud = isCardReadAloud(gameState.settings);
 
   const gameContent = (
-    <div className="min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
+    <div className="isolate min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
+      <TurnBackdrop player={activePlayer} />
       {seatRequestLayer}
       {/* Top Header Controls */}
       <InGameHeader
@@ -632,13 +670,15 @@ export default function App() {
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
-            isCardOnTable={gameState.settings.isTabletMode === true}
+            isCardOnTable={isQuestionOffPhones(gameState)}
+            isTableScreenOffline={gameState.isTableScreenOnline === false}
             isPaused={gameState.isPaused === true}
             onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
+            onSelectAnswer={handleSelectAnswer}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -661,17 +701,20 @@ export default function App() {
             activePlayer={activePlayer}
             timerSeconds={0}
             questionStartTime={null}
+            onReviseVerdict={gameState.verdictRevision ? handleReviseVerdict : undefined}
             lastAnswerResult={gameState.lastAnswerResult}
             isMyTurn={isMyTurn}
             isReaderMode={readAloud}
             isLocalMode={gameState.settings.isLocalMode}
-            isCardOnTable={gameState.settings.isTabletMode === true}
+            isCardOnTable={isQuestionOffPhones(gameState)}
+            isTableScreenOffline={gameState.isTableScreenOnline === false}
             isPaused={gameState.isPaused === true}
             onResume={isHostPlayer ? handleTogglePause : undefined}
             allPlayers={gameState.players}
             readerId={cardReaderId(gameState)}
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
+            onSelectAnswer={handleSelectAnswer}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -696,6 +739,15 @@ export default function App() {
             isHost={isHostPlayer}
           />
         </React.Suspense>
+      )}
+
+      {/* La carte est refermée, le verdict se corrige encore quelques secondes. */}
+      {!gameState.isPaused && gameState.verdictRevision && typeof gameState.verdictRevision.remainingMs === 'number' && (
+        <VerdictRevisionBar
+          key={`${gameState.verdictRevision.playerName}_${gameState.phase}`}
+          revision={gameState.verdictRevision}
+          onRevise={handleReviseVerdict}
+        />
       )}
 
       {/* Live Reactions Emoji Toolbar & Overlay */}

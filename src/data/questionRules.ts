@@ -16,6 +16,10 @@ export const PARAPHRASE_OVERLAP = 0.34;
 export const MAX_SKELETON_REUSE = 8;
 /** Part maximale de cartes jouées au hasard entre quatre nombres nus. */
 export const MAX_BARE_NUMBER_RATIO = 0.05;
+/** Fois où un même mauvais choix peut resservir dans une catégorie adulte. */
+export const MAX_DISTRACTOR_REUSE = 8;
+/** Part de « Vrai » tolérée par niveau : au-delà, répondre « Vrai » suffit. */
+export const TRUE_SHARE_RANGE = { min: 0.4, max: 0.6 } as const;
 
 const DECORATIVE_PREFIX = /^(question flash|défi express|à vous de jouer)\s*:/i;
 
@@ -222,6 +226,30 @@ export function isArtificialFillIn(question: string): boolean {
   );
 }
 
+/**
+ * Consigne de manuel plutôt que question : « Quelle création est associée au
+ * baroque ? », « Si l'on cite Monet, à quel courant pense-t-on ? ».
+ *
+ * Plus de cent cartes d'art sortaient de ces moules. Personne ne parle ainsi à
+ * table, et la carte ne demande qu'un rattachement d'étiquette : on sait, ou l'on
+ * tire au sort. Interroger l'œuvre, son histoire ou ce qu'on y voit.
+ *
+ * « Quel mouvement… ? » reste permis quand l'énoncé le décrit : c'est la description
+ * qui sert de chemin.
+ */
+export function isTextbookPrompt(question: string): boolean {
+  const text = question.toLowerCase().replace(/[’\s]+/g, (gap) => (gap.startsWith('’') ? "'" : ' '));
+  return (
+    // Sujet vague : « quelle création », « quelle œuvre ». Un sujet décrit — « quel
+    // gâteau chinois est associé à la fête de la Mi-Automne ? » — reste une question.
+    /^quel(?:le)?s? (?:créations?|œuvres?|titres?|choix)\b.{0,30}associ/.test(text)
+    || /\b(?:associe|rattache|relie)-t-on /.test(text)
+    || /^si l'on (?:cite|classe|évoque)/.test(text)
+    || /(?:de|dans|parmi) cette liste/.test(text)
+    || /quel choix correspond/.test(text)
+  );
+}
+
 /** Un blanc entouré d'un accord ou d'un article donne la réponse par la grammaire. */
 export function hasGrammarHintAroundBlank(question: string): boolean {
   return (
@@ -345,7 +373,7 @@ const NUMBER_WORDS = new Set([
  * éventuellement suivi de son unité : « 42 », « Trois », « Sept mètres »,
  * « Dix-huit trous ».
  */
-function isQuantityAnswer(comparable: string): boolean {
+export function isQuantityAnswer(comparable: string): boolean {
   if (/\d/.test(comparable)) return true;
   const first = comparable.split(/\s+/)[0] ?? '';
   return first.split('-').every((part) => NUMBER_WORDS.has(normalize(part)));
