@@ -1,5 +1,6 @@
 import { GameState, Question } from '../types';
 import { isTableScreenSocket } from './tableScreen';
+import { visiblePredictions } from './predictions';
 import { verdictRevisionFor } from './verdictRevision';
 import { cardReaderId, isCardReadAloud } from './turnRoles';
 
@@ -67,6 +68,7 @@ export function createGameStateView(
   return {
     ...publicState,
     serverNow: now,
+    predictions: visiblePredictions(state, socketId),
     isTableScreen: isTableScreenSocket(state.settings, socketId, hostSocketId) || undefined,
     isTableScreenOnline: state.settings.isTabletMode === true ? isHostOnline : undefined,
     verdictRevision: verdictRevisionFor(state, socketId, hostSocketId, now) ?? undefined,

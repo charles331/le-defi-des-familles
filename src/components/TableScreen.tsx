@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
 import { GameState } from '../types';
+import { PredictionReveal, PredictionWaiting } from './Predictions';
 import { AVATARS } from '../data/avatars';
 import { CATEGORIES } from '../data/categories';
 import { resolveBoardCategories } from '../data/boards';
@@ -86,7 +87,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
     : null;
   const { boxRef, contentRef } = useFitZoom([
     gameState.phase, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
-    gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
+    gameState.predictions?.bets.length, gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
     ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}`),
   ].join('|'));
 
@@ -319,12 +320,19 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
           </p>
         )}
 
+        {!result && gameState.predictions && (
+          <PredictionWaiting bets={gameState.predictions.bets} players={gameState.players} />
+        )}
+
         {result && (
           <>
             <p className={`text-xl font-black ${result.isCorrect ? 'text-emerald-300' : 'text-red-300'}`}>
               {result.isCorrect ? 'Bonne réponse !' : 'Raté !'}{result.isRevised && ' (verdict corrigé)'}
               {result.earnedWedge && ` 🍰 Camembert ${CATEGORIES[result.earnedWedge].name} gagné !`}
             </p>
+            {gameState.predictions && (
+              <PredictionReveal bets={gameState.predictions.bets} players={gameState.players} isCorrect={result.isCorrect} />
+            )}
             {question.explanation && (
               <div className="rounded-2xl border border-amber-800/60 bg-amber-950/40 p-4">
                 <p className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-400">

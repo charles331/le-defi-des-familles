@@ -1,0 +1,23 @@
+# ADR 0014 — Ceux qui regardent parient
+
+Statut : accepté
+
+## Contexte
+
+Pendant une carte, les téléphones des autres joueurs n'affichaient que « Zoé réfléchit… ».
+À six, on attend cinq tours sur six.
+
+## Décision
+
+- **« Saura » ou « Saura pas »**, dévoilé au verdict. Aucun effet sur le score : le jeu
+  reste une course aux camemberts, et parier contre quelqu'un ne doit rien rapporter.
+- **Ni le joueur, ni le lecteur.** Le lecteur a la solution et tranche les cartes ouvertes.
+  À deux joueurs avec lecteur, il n'y a donc pas de pronostic.
+- **Secret jusqu'à la réponse.** Les écrans montrent *qui* a parié, le serveur ne leur
+  envoie pas *quoi* : le pari de la table souffle, ou décourage.
+- **Rien n'attend un pari.** Il se change jusqu'à la réponse, et n'en pas poser est normal.
+
+## Conséquences
+
+Le pari nomme sa carte (`questionId`) au lieu d'être effacé à chaque changement de phase :
+il ne déborde pas sur la suivante, et une correction (ADR 0012) le retrouve.

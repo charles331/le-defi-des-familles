@@ -86,6 +86,9 @@ export function transferSeatReferences(state: GameState, previousId: string, nex
   // Le lecteur de la carte revenu à temps la retrouve sous sa nouvelle connexion.
   if (state.readerId === previousId) state.readerId = nextId;
   if (state.winnerId === previousId) state.winnerId = nextId;
+  for (const bet of state.predictions?.bets ?? []) {
+    if (bet.playerId === previousId) bet.playerId = nextId;
+  }
   const undo = state.answerUndo;
   if (undo?.readerId === previousId) undo.readerId = nextId;
   for (const holder of [state.activeQuestionBonus, state.lastAnswerResult, undo, undo?.activeQuestionBonus]) {

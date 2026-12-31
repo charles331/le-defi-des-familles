@@ -280,6 +280,8 @@ Points de vigilance connus :
   touchée (`pendingAnswer`), pas le premier appareil arrivé.
 - Un joueur qui revient change d'identifiant : tout nouveau champ de `GameState` qui en
   porte un s'ajoute à `transferSeatReferences` (`src/server/seats.ts`).
+- Les pronostics (ADR 0014) sont secrets jusqu'au verdict : `visiblePredictions` retire
+  `willKnow` de la vue des autres. Ils ne touchent jamais au score.
 - Le fond de l'écran est la couleur du **joueur actif** (`TurnBackdrop`, ADR 0013) ; la
   catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
   teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un

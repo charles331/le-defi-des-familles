@@ -13,6 +13,7 @@ import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
+import { canPredict } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
@@ -380,6 +381,12 @@ export default function App() {
     }
   };
 
+  const handlePredict = (willKnow: boolean) => {
+    if (socket && gameState) {
+      socket.emit('predict', { roomCode: gameState.roomCode, willKnow });
+    }
+  };
+
   const handleReviseVerdict = (isCorrect: boolean) => {
     // Le bouton propose l'inverse du verdict affiché : un double appui corrigeait, puis
     // annulait la correction. Le verrou vit ici, car la carte se remonte entre les deux.
@@ -679,6 +686,8 @@ export default function App() {
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
             onSelectAnswer={handleSelectAnswer}
+            predictions={gameState.predictions}
+            onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -715,6 +724,8 @@ export default function App() {
             currentUserId={currentUserId}
             onSubmitAnswer={handleSubmitAnswer}
             onSelectAnswer={handleSelectAnswer}
+            predictions={gameState.predictions}
+            onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
