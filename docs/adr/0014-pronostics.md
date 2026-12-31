@@ -17,6 +17,9 @@ Pendant une carte, les téléphones des autres joueurs n'affichaient que « Zoé
   envoie pas *quoi* : le pari de la table souffle, ou décourage.
 - **Rien n'attend un pari.** Il se change jusqu'à la réponse, et n'en pas poser est normal.
 
+- **Une mention à la fin** pour qui a le plus souvent vu juste (`predictionTally`), pas des
+  points. Un verdict corrigé corrige aussi ce bilan.
+
 ## Conséquences
 
 Le pari nomme sa carte (`questionId`) au lieu d'être effacé à chaque changement de phase :

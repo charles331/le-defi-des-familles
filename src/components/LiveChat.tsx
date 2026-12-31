@@ -7,9 +7,13 @@ interface LiveChatProps {
   /** Absent sur la tablette du milieu : elle montre les réactions sans en envoyer. */
   onSendEmoji?: (emoji: string) => void;
   emojiEvent: EmojiReaction | null;
+  /** Fait passer les réactions devant la carte, qui les cachait. */
+  isOverCard?: boolean;
+  /** Sur la tablette, à un mètre des joueurs : tout en plus grand. */
+  isSeenFromAfar?: boolean;
 }
 
-export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) => {
+export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent, isOverCard = false, isSeenFromAfar = false }) => {
   const [floatingEmojis, setFloatingEmojis] = useState<(EmojiReaction & { x: number })[]>([]);
   // La palette des huit réactions faisait une barre de plus de trois cents pixels
   // en bas de l'écran, en permanence, sur un téléphone où le plateau se joue déjà
@@ -84,15 +88,15 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
   return (
     <>
       {/* Floating Animated Emoji Overlay */}
-      <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden">
+      <div className={`fixed inset-0 pointer-events-none overflow-hidden ${isOverCard ? 'z-[60]' : 'z-40'}`}>
         {floatingEmojis.map((item) => (
           <div
             key={item.id}
             className="absolute bottom-20 flex flex-col items-center animate-floatUp"
             style={{ left: `${item.x}%` }}
           >
-            <span className="text-4xl">{item.emoji}</span>
-            <span className="text-[10px] font-bold bg-slate-900/90 text-white px-2 py-0.5 rounded-full shadow">
+            <span className={isSeenFromAfar ? 'text-7xl' : 'text-4xl'}>{item.emoji}</span>
+            <span className={`${isSeenFromAfar ? 'text-lg' : 'text-[10px]'} font-bold bg-slate-900/90 text-white px-2 py-0.5 rounded-full shadow`}>
               {item.playerName}
             </span>
           </div>

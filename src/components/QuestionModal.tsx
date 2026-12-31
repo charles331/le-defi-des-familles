@@ -9,8 +9,10 @@ import { LiveSpotlight } from './LiveSpotlight';
 import { resolveReaderId } from '../server/turnRoles';
 import { typeset, typesetExplanation } from '../utils/displayText';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
-import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
+import { BONUS_LOOK, jokerBlock } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
+import { REACTION_EMOJIS } from '../config/reactions';
+import { useReadingSeconds } from '../utils/useReadingSeconds';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
 import { Timer, CheckCircle2, XCircle, Sparkles, HelpCircle, ArrowRight, Eye, EyeOff, BookOpen, Gift, Undo2 } from 'lucide-react';
 
@@ -51,6 +53,10 @@ interface QuestionModalProps {
   /** Les pronostics visibles d'ici, et de quoi en poser un quand on regarde. */
   predictions?: GameState['predictions'];
   onPredict?: (willKnow: boolean) => void;
+  /** « J'ai fini de lire » : lance le chrono. */
+  onFinishReading?: () => void;
+  /** Fourni à ceux qui regardent : la carte couvre le bouton de réactions du plateau. */
+  onReact?: (emoji: string) => void;
   onUseBonus: (bonusType: BonusType) => void;
   onNextTurn: () => void;
   /** Fourni au seul lecteur, quand le verdict peut encore se corriger. */
@@ -60,7 +66,8 @@ interface QuestionModalProps {
   /** Le joueur actif lance la roue ; le serveur en retient l'instant pour tous. */
   onSpinSurpriseWheel?: () => void;
   /** Nombre de camemberts requis pour gagner : dit si le Joker sert encore. */
-  wedgesToWin?: number;
+  /** Ce qui rendrait le Joker inutile sur cette carte (`jokerBlock`). */
+  jokerBlocked?: ReturnType<typeof jokerBlock>;
   bonusesEnabled?: boolean;
   bonusAwardedThisTurn?: BonusType | null;
   surpriseSpinThisTurn?: boolean;
@@ -89,12 +96,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   onSelectAnswer,
   predictions,
   onPredict,
+  onFinishReading,
+  onReact,
   onUseBonus,
   onNextTurn,
   onReviseVerdict,
   onSurpriseWheelDone,
   onSpinSurpriseWheel,
-  wedgesToWin = 6,
+  jokerBlocked = null,
   bonusesEnabled = false,
   bonusAwardedThisTurn = null,
   surpriseSpinThisTurn = false,
@@ -217,10 +226,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // already waits until the device has been handed over and the reader is ready.
   const effectiveTimerSeconds = resolveQuestionTimerSeconds(timerSeconds);
 
+  // Le temps de la lecture, le chrono est posé mais ne court pas encore.
+  const readingSeconds = useReadingSeconds(isAnswered ? null : questionStartTime);
+  const showsReadingDone = isIReader && !isAnswered && readingSeconds > 0 && selectedIdx === null;
+
   const [timeLeft, setTimeLeft] = useState<number>(() => {
     if (effectiveTimerSeconds <= 0) return 999;
     if (questionStartTime && !(isReaderMode && isLocalMode)) {
-      const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+      const elapsed = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
       return Math.max(0, effectiveTimerSeconds - elapsed);
     }
     return effectiveTimerSeconds;
@@ -238,7 +251,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   useEffect(() => {
     let initial = effectiveTimerSeconds <= 0 ? 999 : effectiveTimerSeconds;
     if (effectiveTimerSeconds > 0 && questionStartTime && !(isReaderMode && isLocalMode)) {
-      const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+      const elapsed = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
       initial = Math.max(0, effectiveTimerSeconds - elapsed);
     }
     timeLeftRef.current = initial;
@@ -249,10 +262,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   useEffect(() => {
     if (isPaused || effectiveTimerSeconds <= 0 || lastAnswerResult || (isReaderMode && isLocalMode && !localReaderReady) || surpriseTimerPending) return;
 
+    let secondsOver = 0;
     const interval = setInterval(() => {
       let remaining = effectiveTimerSeconds;
       if (questionStartTime && !(isReaderMode && isLocalMode)) {
-        const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+        const elapsed = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
         remaining = Math.max(0, effectiveTimerSeconds - elapsed);
       } else {
         remaining = Math.max(0, timeLeftRef.current - 1);
@@ -262,7 +276,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
       setTimeLeft(remaining);
 
       if (remaining <= 0) {
-        clearInterval(interval);
+        // On redit la fin du temps tant que la carte est là : dite une seule fois pendant
+        // une coupure, elle se perdait et la table restait figée à zéro.
+        secondsOver += 1;
+        if (secondsOver % 3 !== 1) return;
         const { isIActivePlayer: canActiveAnswer, isIReader: canReaderAnswer } = answerRoleRef.current;
         if ((canActiveAnswer || canReaderAnswer) && !lastAnswerResult) {
           // Le serveur connaît le choix en cours : le premier téléphone à sonner ne
@@ -349,7 +366,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // celui qui les a tous, ou qui possède déjà celui de cette catégorie, le
   // dépenserait à vide. La même règle vaut côté serveur, qui refuse de le
   // consommer — ici elle évite d'abord de le proposer.
-  const jokerCanEarn = jokerCanEarnWedge(activePlayer.wedges, question.categoryId, wedgesToWin);
+  const jokerCanEarn = jokerBlocked === null;
   const jokerUsable = jokerCount > 0 && jokerCanEarn;
   const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable;
 
@@ -472,8 +489,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {/* Timer Countdown Badge */}
           {showTimer && (
             <div className={`flex shrink-0 items-center gap-1 rounded-full bg-slate-950/85 px-2.5 py-1 text-sm font-black ${timeLeft <= 5 ? 'text-red-300' : 'text-white'}`}>
-              <Timer className="h-3.5 w-3.5" />
-              <span>{timeLeft}s</span>
+              {readingSeconds > 0 ? <BookOpen className="h-3.5 w-3.5" /> : <Timer className="h-3.5 w-3.5" />}
+              <span>{readingSeconds > 0 ? 'Lecture' : `${timeLeft}s`}</span>
             </div>
           )}
         </div>
@@ -484,10 +501,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
         {/* Progress Timer Line */}
         {showTimer && (
           <div className="h-1 w-full shrink-0 bg-slate-200 dark:bg-slate-800">
-            {/* `transform` et non `width` : la largeur animée refaisait la mise en page
-                soixante fois par seconde, pendant toute la carte. */}
+            {/* Un cran par seconde, sans transition : enchaînée d'une seconde à l'autre, elle
+                redessinait l'écran soixante fois par seconde pendant toute la carte, dix fois
+                le coût du reste, et c'est la batterie des téléphones qui payait. */}
             <div
-              className={`h-full w-full origin-left transition-transform duration-1000 ease-linear ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
+              className={`h-full w-full origin-left ${timeLeft <= 5 ? 'bg-red-500' : 'bg-amber-500'}`}
               style={{ transform: `scaleX(${timerPercent / 100})` }}
             />
           </div>
@@ -767,6 +785,9 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               const isCorrect = idx === solutionIndex;
               const isChosen = lastAnswerResult?.selectedOption === idx;
               const isSelected = !isAnswered && selectedIdx === idx;
+              // Au verdict, seules comptent la bonne réponse et celle du joueur : les autres
+              // repoussaient le « Le saviez-vous ? » hors d'un petit téléphone.
+              if (isAnswered && !isCorrect && !isChosen) return null;
               const isReaderHighlight = canHoldToReveal && isSolutionHeld && isCorrect;
 
               let btnStyle = 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:border-amber-500 hover:bg-amber-50/50';
@@ -894,7 +915,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             Sur une carte ouverte non encore jugée, le geste (révéler / réussi /
             raté) vit dans le corps : la barre ne réapparaît qu'après le verdict,
             pour passer au joueur suivant. */}
-        {canAnswer && !(isOpenFormat && !isAnswered) && (
+        {canAnswer && (!isOpenFormat || isAnswered || showsReadingDone) && (
           <div className="shrink-0 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900/95">
             {isAnswered && onReviseVerdict && lastAnswerResult && (
               <button
@@ -922,6 +943,15 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                       : 'Passer au Joueur Suivant ➡️'}
                 </span>
                 <ArrowRight className="h-4 w-4 stroke-[3]" />
+              </button>
+            ) : showsReadingDone ? (
+              <button
+                type="button"
+                onClick={() => { soundManager.playClick(); onFinishReading?.(); }}
+                className="tap-target flex w-full flex-col items-center rounded-2xl bg-amber-500 py-2 text-base font-black text-slate-950 shadow-lg hover:bg-amber-400"
+              >
+                J’ai fini de lire
+                <span className="text-xs font-bold">Le chrono part tout seul dans {readingSeconds} s</span>
               </button>
             ) : (
               <>
@@ -953,6 +983,22 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 </p>
               </>
             )}
+          </div>
+        )}
+
+        {onReact && (
+          <div className="grid shrink-0 grid-cols-8 border-t border-slate-200 px-1 py-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))] dark:border-slate-800">
+            {REACTION_EMOJIS.map(emoji => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => onReact(emoji)}
+                aria-label={`Réagir avec ${emoji}`}
+                className="flex h-12 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
+              >
+                {emoji}
+              </button>
+            ))}
           </div>
         )}
 
@@ -1088,8 +1134,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                       Joker camembert × {jokerCount}
                     </span>
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      {activePlayer.wedges.length >= wedgesToWin
-                        ? 'Vous avez déjà tous vos camemberts : gardez-le, il ne rapporterait rien.'
+                      {jokerBlocked === 'all_wedges'
+                        ? 'Vous avez déjà tous vos camemberts : il ne rapporterait rien.'
+                        : jokerBlocked === 'wedge_tile'
+                        ? 'Cette case donne déjà un camembert. Gardez-le pour une autre.'
                         : 'Vous avez déjà le camembert de cette catégorie. Il servira sur une autre case.'}
                     </span>
                   </span>

@@ -1,8 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { GameState } from '../types';
+import { resolveBoardCategories } from '../data/boards';
+import { usePrefersReducedMotion } from '../utils/motion';
+import { CorrectCelebration } from './CorrectCelebration';
 import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
+import { bestPredictors } from '../server/predictions';
 import { soundManager } from '../utils/sound';
 import { Trophy, Crown, Sparkles, RotateCcw, Home } from 'lucide-react';
 
@@ -26,8 +30,14 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   const wedgesToWin = gameState.settings.wedgesToWin || 6;
   const avatar = AVATARS.find(a => a.id === winner.avatarId) || AVATARS[0];
 
+  const isTable = gameState.isTableScreen === true;
+  const reducedMotion = usePrefersReducedMotion();
+  // La tablette ouvre par un plein écran : un simple camembert se fêtait plus fort que la victoire.
+  const [isOpening, setIsOpening] = useState(isTable && !reducedMotion);
+
   useEffect(() => {
     soundManager.playVictory();
+    if (isOpening) return;
 
     // Two bounded bursts replace the former 3.5-second requestAnimationFrame
     // loop, which could create thousands of particles on a phone.
@@ -43,6 +53,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     return () => confetti.reset();
   }, []);
 
+  const predictors = bestPredictors(gameState.players);
+
   // Sort players by score / wedges count
   const sortedPlayers = [...gameState.players].sort((a, b) => {
     if (b.wedges.length !== a.wedges.length) {
@@ -52,10 +64,12 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   });
 
   return (
-    <div className={`fixed inset-0 isolate z-50 flex items-start justify-center overflow-y-auto p-4 bg-slate-950 animate-fadeIn ${gameState.isTableScreen ? 'tablet-ui' : ''}`}>
+    <>
+    <div className={`fixed inset-0 isolate z-50 flex items-start justify-center overflow-y-auto p-4 bg-slate-950 animate-fadeIn ${isTable ? 'tablet-ui' : ''}`}>
       <TurnBackdrop player={winner} />
-      <div className="relative my-auto w-full max-w-lg bg-slate-900 border-4 border-amber-500 rounded-3xl p-6 shadow-2xl text-white text-center space-y-6">
-        
+      <div className={`relative my-auto w-full max-w-lg bg-slate-900 border-4 border-amber-500 rounded-3xl p-6 shadow-2xl text-white text-center space-y-6 ${isTable ? 'landscape:max-w-4xl' : ''}`}>
+        <div className={`space-y-6 ${isTable ? 'landscape:grid landscape:grid-cols-2 landscape:items-center landscape:gap-6 landscape:space-y-0' : ''}`}>
+        <div className="space-y-6">
         {/* Crown & Trophy Header */}
         <div className="relative inline-block">
           <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 flex items-center justify-center text-5xl shadow-xl ring-4 ring-amber-300">
@@ -74,6 +88,18 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           <p className="text-xs text-slate-400 mt-1">
             Félicitations ! {wedgesToWin === 1 ? 'Le camembert récolté' : `Les ${wedgesToWin} camemberts récoltés`} et l&apos;épreuve centrale réussie.
           </p>
+        </div>
+
+        {predictors.length > 0 && (
+          <p className="rounded-2xl border border-indigo-700 bg-indigo-950 p-3 text-sm font-bold text-indigo-100">
+            🔮 {predictors.length > 1 ? 'Meilleurs pronostics' : 'Meilleur pronostiqueur'} :{' '}
+            <strong className="text-white">{predictors.map(player => player.name).join(' et ')}</strong>
+            <span className="block text-xs font-semibold text-indigo-200">
+              {predictors[0].predictionTally!.right} {predictors[0].predictionTally!.right > 1 ? 'justes' : 'juste'} sur {predictors[0].predictionTally!.total}
+            </span>
+          </p>
+        )}
+
         </div>
 
         {/* Podium Ranking Breakdown */}
@@ -109,6 +135,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
         </div>
 
+        </div>
+
         {/* Action Buttons — le serveur réserve les deux à l'organisateur. Les
             afficher à tout le monde produisait un clic sans effet et sans
             explication : les autres attendent, et on le leur dit. */}
@@ -134,5 +162,15 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
         )}
       </div>
     </div>
+      {/* Hors de `.tablet-ui`, qui grossirait aussi le camembert géant. */}
+      {isOpening && (
+        <CorrectCelebration
+          celebration={{ id: 'victoire', player: winner, wedge: null, isVictory: true }}
+          categories={resolveBoardCategories(gameState.boardCategories)}
+          wedgesToWin={wedgesToWin}
+          onDone={() => setIsOpening(false)}
+        />
+      )}
+    </>
   );
 };

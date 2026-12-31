@@ -45,6 +45,7 @@ import { generateRoomCode, normalizeRoomCode } from './roomCodes';
 import { FailureWindow, TokenBucket, clientAddress, isAllowedOrigin, safeTokenEquals } from './socketGuards';
 import { REACTION_MIN_INTERVAL_MS, isReactionEmoji } from '../config/reactions';
 import { cardReaderId, isCardReadAloud, READER_RECONNECT_GRACE_MS, resolveOnAirIds, resolveReaderId } from './turnRoles';
+import { cardStartTime, finishReading } from './readingTime';
 import { rememberSeenQuestions } from './seenQuestions';
 import { ABSENT_TURN_GRACE_MS, handOverAbsentReader, skipAbsentActivePlayer } from './absentPlayers';
 import { pickQuestionForPlayer } from './questionSelection';
@@ -1183,6 +1184,8 @@ export function attachGameSocketServer(
     on('start-game', (data: { roomCode: string }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || room.hostSocketId !== socket.id) return;
+      // Un double appui sur « Rejouer » effacerait les lancers du tirage, ou la partie.
+      if (room.gameState.phase !== 'lobby' && room.gameState.phase !== 'game_over') return;
 
       if (!room.gameState.players.some(player => player.isConnected)) {
         return socket.emit('error-msg', 'Il faut au moins 1 joueur connecté pour commencer.');
@@ -1477,6 +1480,11 @@ export function attachGameSocketServer(
       const question = pickQuestionForPlayer(room.gameState, categoryId as CategoryId, activePlayer.difficulty);
 
       room.gameState.currentQuestion = question;
+      // Paris et choix nomment leur carte, mais la même peut revenir une fois la banque
+      // épuisée : ceux de la première fois compteraient double.
+      room.gameState.predictions = null;
+      room.gameState.pendingAnswer = null;
+      room.gameState.formerReaderIds = [];
       // Le rappel de la carte précédente s'effface ici, et pas au changement de
       // tour : c'est précisément l'intervalle pendant lequel la table doit pouvoir
       // finir de lire le « Le saviez-vous ? ».
@@ -1490,7 +1498,9 @@ export function attachGameSocketServer(
       // c'est le joueur actif qui lance le décompte en fermant la roue, via
       // « start-question-timer ». Sinon le temps défilait pour toute la table
       // pendant l'animation de la roue.
-      room.gameState.questionStartTime = room.gameState.surpriseSpinThisTurn ? null : Date.now();
+      room.gameState.questionStartTime = room.gameState.surpriseSpinThisTurn
+        ? null
+        : cardStartTime(room.gameState, Date.now());
 
       emitGameState(room);
       persist();
@@ -1530,7 +1540,16 @@ export function attachGameSocketServer(
       if (!room.gameState.surpriseSpinThisTurn) return;
       if (room.gameState.questionStartTime != null) return; // déjà lancé
 
-      room.gameState.questionStartTime = Date.now();
+      room.gameState.questionStartTime = cardStartTime(room.gameState, Date.now());
+      emitGameState(room);
+      persist();
+    });
+
+    // « J'ai fini de lire » : le chrono, posé dans l'avenir, part maintenant.
+    on('finish-reading', (data: { roomCode: string }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id)) return;
+      if (!finishReading(room.gameState, socket.id, Date.now())) return;
       emitGameState(room);
       persist();
     });

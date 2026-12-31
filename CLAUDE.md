@@ -280,6 +280,16 @@ Points de vigilance connus :
   touchée (`pendingAnswer`), pas le premier appareil arrivé.
 - Un joueur qui revient change d'identifiant : tout nouveau champ de `GameState` qui en
   porte un s'ajoute à `transferSeatReferences` (`src/server/seats.ts`).
+- `questionStartTime` peut être **dans l'avenir** : on lit encore la carte (ADR 0015). Tout
+  temps écoulé se borne à zéro, et tout départ de chrono passe par `cardStartTime`.
+- Une bonne réponse se fête sur la tablette (`CorrectCelebration`) : sur le plateau pour une
+  carte simple, qui arrive vingt fois et ne doit jamais cacher la réponse, en plein écran
+  pour un camembert et la victoire. La fête s'efface dès que le dé suivant part.
+- **La batterie se joue au repos.** Aucune animation continue pendant qu'on attend : une
+  barre de chrono en `transition` coûtait dix fois le reste de la carte. Un décompte ne
+  refait l'écran que lorsque son chiffre change.
+- Les réactions sont offertes à ceux qui regardent (`isOnlooker`), jamais au lecteur ni à
+  celui qui répond pendant la question : le lecteur a la solution.
 - Les pronostics (ADR 0014) sont secrets jusqu'au verdict : `visiblePredictions` retire
   `willKnow` de la vue des autres. Ils ne touchent jamais au score.
 - Le fond de l'écran est la couleur du **joueur actif** (`TurnBackdrop`, ADR 0013) ; la

@@ -1,10 +1,7 @@
 # Idées gardées pour plus tard
 
-Proposées après une partie observée en mode tablette ; retenues, pas encore commencées.
+1. **Réponse touchée visible sur la tablette** avant validation. Plus de suspense, mais la
+   réaction des autres peut souffler la réponse : à ne faire que si la table le demande.
 
-1. **Chrono lancé après la lecture.** Le lecteur touche « J'ai fini de lire » ; départ
-   automatique au bout de vingt secondes. Utile quand c'est un enfant qui lit.
-2. **Verdict plus festif sur la tablette**, en grand, avec l'avatar du joueur.
-3. **Réactions pendant la question** pour ceux qui regardent : la carte cache le bouton.
-
-Fait : les pronostics (ADR 0014).
+Faites : pronostics et mention finale (ADR 0014), chrono après la lecture (ADR 0015),
+verdict en grand sur la tablette, réactions pendant la question.

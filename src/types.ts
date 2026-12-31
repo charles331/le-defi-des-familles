@@ -85,6 +85,8 @@ export interface Player {
   isReady: boolean;
   score: number;
   correctAnswersCount: number;
+  /** Bilan des pronostics de la partie : une mention à la fin, jamais des points. */
+  predictionTally?: { right: number; total: number };
   totalAnswersCount: number;
   isConnected: boolean;
   /**
@@ -222,6 +224,8 @@ export interface GameState {
    * Absent hors d'une carte : le rôle se déduit alors de l'ordre de la table.
    */
   readerId?: string | null;
+  /** Ceux qui ont lu cette carte puis perdu le rôle : ils ont vu la solution. */
+  formerReaderIds?: string[];
   settings: GameSettings;
   players: Player[];
   activePlayerIndex: number;

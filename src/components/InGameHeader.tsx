@@ -218,7 +218,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               // Sur un téléphone, la liste sous le plateau les montre déjà : ici, ils
               // poussaient « Règles » et « Quitter » hors de l’écran.
               className="flex max-sm:hidden items-center gap-1 rounded-xl border border-pink-500/40 bg-pink-500/10 px-2 py-1.5 text-xs font-black text-pink-200"
-              title="Vos bonus. Utilisez-les avec le bouton « Utiliser un bonus » pendant votre question."
+              title="Vos bonus. 50/50 et Joker : pendant votre question. Grand saut : une fois le dé posé."
             >
               {myFiftyFifty > 0 && <span>🎯 {myFiftyFifty}</span>}
               {myJoker > 0 && <span>🧀 {myJoker}</span>}

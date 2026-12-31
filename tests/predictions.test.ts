@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceTurn, resolveAnswer } from '../src/server/gameEngine';
+import { advanceTurn, resetGameForNewRound, resolveAnswer } from '../src/server/gameEngine';
 import { createGameStateView } from '../src/server/gameStateView';
-import { canPredict, placePrediction } from '../src/server/predictions';
+import { bestPredictors, canPredict, placePrediction } from '../src/server/predictions';
 import { transferSeatReferences } from '../src/server/seats';
 import { reviseVerdict } from '../src/server/verdictRevision';
 import { createGameState, createPlayer, testBoard, testQuestion, testSettings } from './fixtures';
@@ -43,7 +43,8 @@ test('on change d’avis sans parier deux fois, et le score n’en sait rien', (
   assert.deepEqual(state.predictions?.bets, [{ playerId: 'zoe', willKnow: true }]);
   const plain = table();
   for (const played of [state, plain]) resolveAnswer(played, settings, testBoard, 1);
-  assert.deepEqual(state.players, plain.players);
+  assert.deepEqual(state.players.map(({ predictionTally, ...player }) => player), plain.players.map(({ predictionTally, ...player }) => player));
+  assert.deepEqual(state.players[2].predictionTally, { right: 1, total: 1 });
 });
 
 test('les paris ne débordent pas sur la carte suivante, mais une correction les retrouve', () => {
@@ -66,4 +67,23 @@ test('le pari suit le joueur qui se reconnecte', () => {
   placePrediction(state, 'zoe', true);
   transferSeatReferences(state, 'zoe', 'zoe2');
   assert.equal(state.predictions?.bets[0].playerId, 'zoe2');
+});
+
+test('un verdict corrigé corrige aussi le bilan des pronostics', () => {
+  const state = table();
+  state.players[2].predictionTally = { right: 3, total: 4 };
+  placePrediction(state, 'zoe', true);
+  placePrediction(state, 'papy', false);
+  resolveAnswer(state, settings, testBoard, -1);
+  assert.deepEqual([state.players[2], state.players[3]].map(p => p.predictionTally), [{ right: 3, total: 5 }, { right: 1, total: 1 }]);
+  reviseVerdict(state, settings, testBoard, true, Date.now());
+  assert.deepEqual([state.players[2], state.players[3]].map(p => p.predictionTally), [{ right: 4, total: 5 }, { right: 0, total: 1 }]);
+  resetGameForNewRound(state);
+  assert.deepEqual(bestPredictors(state.players), []);
+});
+
+test('la mention finale va à qui a le plus souvent vu juste', () => {
+  const players = [[3, 5], [4, 9], [4, 6], [0, 0]].map(([right, total], i) => ({ ...createPlayer(`j${i}`), predictionTally: { right, total } }));
+  assert.deepEqual(bestPredictors(players).map(p => p.id), ['j2']);
+  assert.deepEqual(bestPredictors([createPlayer('a')]), []);
 });

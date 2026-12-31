@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import { CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { BookOpen, CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
 import { GameState } from '../types';
 import { PredictionReveal, PredictionWaiting } from './Predictions';
 import { AVATARS } from '../data/avatars';
@@ -14,6 +14,9 @@ import { usePrefersReducedMotion } from '../utils/motion';
 import { useFitZoom } from '../utils/useFitZoom';
 import { GameCanvasBoard } from './GameCanvasBoard';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { Celebration, CorrectCelebration, prepareFireworks } from './CorrectCelebration';
+import { VerdictBanner } from './VerdictBanner';
+import { useReadingSeconds } from '../utils/useReadingSeconds';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
 
 interface TableScreenProps {
@@ -29,22 +32,24 @@ const noop = () => {};
 
 /** Secondes restantes, ou `null` quand aucun décompte ne court. */
 function useRemainingSeconds(gameState: GameState): number | null {
-  const [now, setNow] = useState(() => Date.now());
   const duration = resolveQuestionTimerSeconds(gameState.settings.timerSeconds);
   const startedAt = gameState.phase === 'question' ? gameState.questionStartTime : null;
-  const running = duration > 0 && typeof startedAt === 'number';
+  const isRunning = duration > 0 && typeof startedAt === 'number';
+  // En pause, le décompte se fige : le serveur décalera le départ à la reprise.
+  const pausedAt = gameState.isPaused ? gameState.pausedAt ?? null : null;
+  const read = () => (isRunning
+    ? Math.max(0, Math.min(duration, Math.ceil(duration - ((pausedAt ?? Date.now()) - startedAt) / 1000)))
+    : null);
+  // On regarde souvent, pour être à l'heure ; l'écran, lui, ne se refait qu'au changement.
+  const [, setShown] = useState(read);
 
   useEffect(() => {
-    if (!running) return;
-    setNow(Date.now());
-    const ticker = setInterval(() => setNow(Date.now()), 250);
+    if (!isRunning || pausedAt !== null) return;
+    const ticker = setInterval(() => setShown(read()), 250);
     return () => clearInterval(ticker);
-  }, [running, startedAt]);
+  }, [isRunning, startedAt, pausedAt, duration]);
 
-  if (!running) return null;
-  // En pause, le décompte se fige : le serveur décalera le départ à la reprise.
-  const reference = gameState.isPaused && gameState.pausedAt ? gameState.pausedAt : now;
-  return Math.max(0, Math.min(duration, Math.ceil(duration - (reference - startedAt) / 1000)));
+  return read();
 }
 
 /**
@@ -86,7 +91,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
     ? gameState.bonusAwardedThisTurn
     : null;
   const { boxRef, contentRef } = useFitZoom([
-    gameState.phase, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
+    gameState.phase, gameState.lastAnswerResult?.isCorrect, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
     gameState.predictions?.bets.length, gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
     ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}`),
   ].join('|'));
@@ -95,6 +100,26 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   // question est ce qu'on lit de loin.
   const isCompact = showCard;
   const isBigTable = gameState.players.length > 4;
+
+  // La fête vit ici et non dans la carte : le joueur enchaîne souvent avant la fin, et la
+  // carte disparaît avec elle. Seul un verdict corrigé en « raté » l'interrompt.
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
+  const verdict = isEvaluating ? gameState.lastAnswerResult : null;
+  // Une tablette rechargée devant un verdict déjà donné ne le refête pas.
+  const isVerdictOld = useRef(verdict !== null);
+  useEffect(() => { void prepareFireworks().catch(() => {}); }, []);
+  useEffect(() => {
+    // Le dé du joueur suivant est lancé : la table doit le voir rouler.
+    if (gameState.phase === 'moving' || gameState.phase === 'game_over') setCelebration(null);
+    if (isVerdictOld.current) {
+      isVerdictOld.current = false;
+      return;
+    }
+    if (!verdict || !question) return;
+    setCelebration(verdict.isCorrect && !reducedMotion
+      ? { id: question.id, player: activePlayer, wedge: verdict.earnedWedge }
+      : null);
+  }, [gameState.phase, question?.id, verdict?.isCorrect]);
 
   if (!activePlayer) return null;
 
@@ -228,6 +253,17 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
       </div>
       {menu}
       </div>
+      <AnimatePresence>
+      {celebration && (
+        <CorrectCelebration
+          key={celebration.id}
+          celebration={celebration}
+          categories={boardCategories}
+          wedgesToWin={gameState.settings.wedgesToWin || 6}
+          onDone={() => setCelebration(null)}
+        />
+      )}
+      </AnimatePresence>
     </main>
   );
 };
@@ -242,12 +278,17 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
   const hidden = gameState.activeQuestionBonus?.type === 'fifty_fifty'
     ? gameState.activeQuestionBonus.hiddenOptionIndexes
     : [];
+  const readingSeconds = useReadingSeconds(result ? null : gameState.questionStartTime, gameState.isPaused ? gameState.pausedAt ?? null : null);
   const reader = isCardReadAloud(gameState.settings)
     ? gameState.players.find(player => player.id === cardReaderId(gameState))
     : undefined;
 
   return (
     <section className="overflow-hidden rounded-3xl border-[6px] bg-slate-900" style={{ borderColor: category.color }}>
+      {/* Le verdict prend la place du bandeau : le nom et l'avatar y sont, en plus grand. */}
+      {result && activePlayer ? (
+        <VerdictBanner player={activePlayer} result={result} categories={resolveBoardCategories(gameState.boardCategories)} />
+      ) : (
       <div
         className="flex items-center justify-between gap-3 px-4 pb-3 pt-1.5 text-slate-950"
         style={{ backgroundColor: category.color }}
@@ -266,25 +307,36 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
           <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xl font-black text-white ${
             remaining <= 5 ? 'bg-red-700' : 'bg-slate-950/85'
           }`}>
-            <Timer className="h-5 w-5" /> {remaining}s
+            {readingSeconds > 0 ? <><BookOpen className="h-5 w-5" /> Lecture</> : <><Timer className="h-5 w-5" /> {remaining}s</>}
           </span>
         )}
       </div>
+      )}
 
       <div className="space-y-4 p-5">
         {reader && !result && (
           <p className="text-sm font-bold text-amber-300">
             {reader.isConnected
-              ? `📖 ${reader.name} lit la carte à voix haute`
+              ? `📖 ${reader.name} lit la carte à voix haute${readingSeconds > 0 ? ` · chrono dans ${readingSeconds} s` : ''}`
               : `📵 ${reader.name} a perdu la connexion : un autre joueur lira la carte s’il ne revient pas`}
+          </p>
+        )}
+        {/* Un camembert est en jeu : toute la table doit le savoir avant la réponse. */}
+        {gameState.activeQuestionBonus && !result && (
+          <p className="rounded-xl bg-pink-500/20 px-3 py-2 text-lg font-black text-pink-100">
+            {gameState.activeQuestionBonus.type === 'camembert_joker'
+              ? '🧀 Joker ! Une bonne réponse rapporte un camembert'
+              : '🎯 50/50 ! Deux mauvaises réponses en moins'}
           </p>
         )}
         <p className="text-2xl font-black leading-snug text-white">{typeset(question.question)}</p>
 
         {format !== 'open' ? (
-          <ul className="grid gap-2.5 portrait:grid-cols-2">
+          <ul className={`grid gap-2.5 ${result?.isCorrect ? '' : 'portrait:grid-cols-2'}`}>
             {question.options.map((option, index) => {
               if (hidden.includes(index) && !result) return null;
+              // Au verdict, la bonne réponse et celle du joueur suffisent, et se lisent de plus loin.
+              if (result && index !== question.correctAnswerIndex && index !== result.selectedOption) return null;
               const isSolution = result !== null && index === question.correctAnswerIndex;
               const isMistake = result !== null && !isSolution && index === result.selectedOption;
               return (
@@ -295,9 +347,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
                       ? 'border-emerald-400 bg-emerald-700 text-white'
                       : isMistake
                         ? 'border-red-400 bg-red-600 text-white'
-                        : result
-                          ? 'border-slate-800 text-slate-500'
-                          : 'border-slate-700 bg-slate-800 text-slate-100'
+                        : 'border-slate-700 bg-slate-800 text-slate-100'
                   }`}
                 >
                   {format === 'mcq' && (
@@ -326,10 +376,6 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
 
         {result && (
           <>
-            <p className={`text-xl font-black ${result.isCorrect ? 'text-emerald-300' : 'text-red-300'}`}>
-              {result.isCorrect ? 'Bonne réponse !' : 'Raté !'}{result.isRevised && ' (verdict corrigé)'}
-              {result.earnedWedge && ` 🍰 Camembert ${CATEGORIES[result.earnedWedge].name} gagné !`}
-            </p>
             {gameState.predictions && (
               <PredictionReveal bets={gameState.predictions.bets} players={gameState.players} isCorrect={result.isCorrect} />
             )}

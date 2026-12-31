@@ -13,7 +13,8 @@ import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
-import { canPredict } from './server/predictions';
+import { jokerBlock } from './server/bonuses';
+import { canPredict, isOnlooker } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
@@ -106,7 +107,10 @@ export default function App() {
       setShowDrawResult(true);
     }
     wasDrawingRef.current = false;
-  }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId]);
+    // Le dé parti, la tablette ne revient plus au tirage : un premier tour bouclé en moins
+    // de sept secondes l'y ramenait, par-dessus le plateau.
+    if (isTableScreen && gameState?.phase !== 'rolling') setShowDrawResult(false);
+  }, [gameState?.phase, gameState?.firstPlayerDraw?.winnerId, isTableScreen]);
 
   // Le délai vit dans son propre effet : attaché à la phase, un premier joueur qui
   // lançait le dé dans les sept secondes annulait la minuterie, et l'écran du
@@ -381,6 +385,12 @@ export default function App() {
     }
   };
 
+  const handleFinishReading = () => {
+    if (socket && gameState) {
+      socket.emit('finish-reading', { roomCode: gameState.roomCode });
+    }
+  };
+
   const handlePredict = (willKnow: boolean) => {
     if (socket && gameState) {
       socket.emit('predict', { roomCode: gameState.roomCode, willKnow });
@@ -602,7 +612,7 @@ export default function App() {
             />
           )}
         </React.Suspense>
-        <LiveChat emojiEvent={emojiEvent} />
+        <LiveChat emojiEvent={emojiEvent} isOverCard isSeenFromAfar />
       </div>
     );
   }
@@ -688,11 +698,13 @@ export default function App() {
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
+            onFinishReading={handleFinishReading}
+            onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
             onSpinSurpriseWheel={handleSpinSurpriseWheel}
-            wedgesToWin={gameState.settings.wedgesToWin}
+            jokerBlocked={jokerBlock(gameState)}
             bonusesEnabled={gameState.settings.enableBonuses === true}
             bonusAwardedThisTurn={gameState.bonusAwardedThisTurn}
             surpriseSpinThisTurn={gameState.surpriseSpinThisTurn}
@@ -726,11 +738,13 @@ export default function App() {
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
+            onFinishReading={handleFinishReading}
+            onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
             onSpinSurpriseWheel={handleSpinSurpriseWheel}
-            wedgesToWin={gameState.settings.wedgesToWin}
+            jokerBlocked={jokerBlock(gameState)}
             bonusesEnabled={gameState.settings.enableBonuses === true}
             bonusAwardedThisTurn={gameState.bonusAwardedThisTurn}
             surpriseSpinThisTurn={gameState.surpriseSpinThisTurn}
@@ -762,7 +776,12 @@ export default function App() {
       )}
 
       {/* Live Reactions Emoji Toolbar & Overlay */}
-      <LiveChat onSendEmoji={handleSendEmoji} emojiEvent={emojiEvent} />
+      <LiveChat
+        onSendEmoji={handleSendEmoji}
+        emojiEvent={emojiEvent}
+        // Celui qui cherche et celui qui lit restent au calme jusqu'au verdict.
+        isOverCard={gameState.phase === 'evaluating' || (gameState.phase === 'question' && isOnlooker(gameState, currentUserId))}
+      />
     </div>
   );
 

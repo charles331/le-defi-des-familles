@@ -1,4 +1,5 @@
 import { BoardConfig, CategoryId, GameSettings, GameState } from '../types';
+import { tallyPredictions } from './predictions';
 import { cardReaderId } from './turnRoles';
 import { VERDICT_GRACE_MS } from './verdictRevision';
 
@@ -50,6 +51,7 @@ export function resolveAnswer(
     },
     closesAt: null,
   };
+  tallyPredictions(state, question.id, isCorrect);
   activePlayer.totalAnswersCount += 1;
   if (isCorrect) {
     activePlayer.correctAnswersCount += 1;
@@ -171,6 +173,7 @@ export function resetGameForNewRound(state: GameState): void {
   state.bigLeapThisTurn = null;
   state.firstPlayerDraw = null;
   state.answerUndo = null;
+  state.predictions = null;
   state.lastQuestionRecap = null;
   state.isPaused = false;
   state.pausedAt = null;
@@ -182,6 +185,7 @@ export function resetGameForNewRound(state: GameState): void {
     player.correctAnswersCount = 0;
     player.totalAnswersCount = 0;
     player.bonuses = {};
+    player.predictionTally = undefined;
   }
 }
 
@@ -271,6 +275,13 @@ export function togglePauseState(state: GameState, now: number): void {
     const pausedFor = now - (state.pausedAt ?? now);
     if (state.questionStartTime) state.questionStartTime += pausedFor;
     if (state.answerUndo?.closesAt) state.answerUndo.closesAt += pausedFor;
+    // Le délai des absents se fige aussi : après dix minutes de pause, un joueur coupé
+    // juste avant perdait son tour dès la reprise.
+    for (const player of state.players) {
+      if (!player.isConnected && typeof player.disconnectedAt === 'number') {
+        player.disconnectedAt += now - Math.max(state.pausedAt ?? now, player.disconnectedAt);
+      }
+    }
     state.isPaused = false;
     state.pausedAt = null;
     state.lastTurnEventMessage = 'La partie reprend !';
