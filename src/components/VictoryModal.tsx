@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { GameState } from '../types';
 import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
+import { bestPredictors } from '../server/predictions';
 import { soundManager } from '../utils/sound';
 import { Trophy, Crown, Sparkles, RotateCcw, Home } from 'lucide-react';
 
@@ -43,6 +44,8 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
     return () => confetti.reset();
   }, []);
 
+  const predictors = bestPredictors(gameState.players);
+
   // Sort players by score / wedges count
   const sortedPlayers = [...gameState.players].sort((a, b) => {
     if (b.wedges.length !== a.wedges.length) {
@@ -75,6 +78,16 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             Félicitations ! {wedgesToWin === 1 ? 'Le camembert récolté' : `Les ${wedgesToWin} camemberts récoltés`} et l&apos;épreuve centrale réussie.
           </p>
         </div>
+
+        {predictors.length > 0 && (
+          <p className="rounded-2xl border border-indigo-700 bg-indigo-950 p-3 text-sm font-bold text-indigo-100">
+            🔮 {predictors.length > 1 ? 'Meilleurs pronostics' : 'Meilleur pronostiqueur'} :{' '}
+            <strong className="text-white">{predictors.map(player => player.name).join(' et ')}</strong>
+            <span className="block text-xs font-semibold text-indigo-200">
+              {predictors[0].predictionTally!.right} {predictors[0].predictionTally!.right > 1 ? 'justes' : 'juste'} sur {predictors[0].predictionTally!.total}
+            </span>
+          </p>
+        )}
 
         {/* Podium Ranking Breakdown */}
         <div className="bg-slate-800/80 rounded-2xl p-4 border border-slate-700/80 space-y-2.5">

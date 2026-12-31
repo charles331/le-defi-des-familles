@@ -1,4 +1,5 @@
 import { BoardConfig, CategoryId, GameSettings, GameState } from '../types';
+import { tallyPredictions } from './predictions';
 import { cardReaderId } from './turnRoles';
 import { VERDICT_GRACE_MS } from './verdictRevision';
 
@@ -50,6 +51,7 @@ export function resolveAnswer(
     },
     closesAt: null,
   };
+  tallyPredictions(state, question.id, isCorrect);
   activePlayer.totalAnswersCount += 1;
   if (isCorrect) {
     activePlayer.correctAnswersCount += 1;
@@ -171,6 +173,7 @@ export function resetGameForNewRound(state: GameState): void {
   state.bigLeapThisTurn = null;
   state.firstPlayerDraw = null;
   state.answerUndo = null;
+  state.predictions = null;
   state.lastQuestionRecap = null;
   state.isPaused = false;
   state.pausedAt = null;
@@ -182,6 +185,7 @@ export function resetGameForNewRound(state: GameState): void {
     player.correctAnswersCount = 0;
     player.totalAnswersCount = 0;
     player.bonuses = {};
+    player.predictionTally = undefined;
   }
 }
 

@@ -1,4 +1,4 @@
-import { GameState } from '../types';
+import { GameState, Player } from '../types';
 import { cardReaderId, isCardReadAloud } from './turnRoles';
 
 /** Assez court pour qu'un changement d'avis immédiat ne soit pas perdu. */
@@ -10,14 +10,15 @@ export const PREDICTION_MIN_INTERVAL_MS = 200;
  * Ni celui qui répond, ni le lecteur : l'un parierait sur lui-même, l'autre a la solution
  * sous les yeux et tranche les cartes ouvertes.
  */
-export function canPredict(
-  state: Pick<GameState, 'phase' | 'isPaused' | 'currentQuestion' | 'players' | 'activePlayerIndex' | 'settings' | 'readerId'>,
-  playerId: string,
-): boolean {
-  return state.phase === 'question'
-    && !state.isPaused
-    && Boolean(state.currentQuestion)
-    && state.settings.isLocalMode !== true
+export function canPredict(state: OnlookerState & Pick<GameState, 'isPaused' | 'currentQuestion'>, playerId: string): boolean {
+  return state.phase === 'question' && !state.isPaused && Boolean(state.currentQuestion) && isOnlooker(state, playerId);
+}
+
+type OnlookerState = Pick<GameState, 'phase' | 'players' | 'activePlayerIndex' | 'settings' | 'readerId'>;
+
+/** Un joueur qui n'a rien d'autre à faire que regarder : il parie, et il réagit. */
+export function isOnlooker(state: OnlookerState, playerId: string): boolean {
+  return state.settings.isLocalMode !== true
     && state.players.some(player => player.id === playerId)
     && state.players[state.activePlayerIndex]?.id !== playerId
     && !(isCardReadAloud(state.settings) && cardReaderId(state) === playerId);
@@ -51,4 +52,32 @@ export function visiblePredictions(state: GameState, viewerId: string): GameStat
       ? predictions.bets
       : predictions.bets.map(bet => (bet.playerId === viewerId ? bet : { playerId: bet.playerId })),
   };
+}
+
+/**
+ * Inscrit les paris de la carte au bilan de chacun, ou les en retire (`sign` à -1) quand le
+ * lecteur corrige le verdict : la correction repasse ensuite par ici avec le bon.
+ */
+export function tallyPredictions(state: GameState, questionId: string, isCorrect: boolean, sign: 1 | -1 = 1): void {
+  if (!state.predictions || state.predictions.questionId !== questionId) return;
+  for (const bet of state.predictions.bets) {
+    const player = state.players.find(candidate => candidate.id === bet.playerId);
+    if (!player) continue;
+    const tally = player.predictionTally ?? { right: 0, total: 0 };
+    player.predictionTally = {
+      right: Math.max(0, tally.right + (bet.willKnow === isCorrect ? sign : 0)),
+      total: Math.max(0, tally.total + sign),
+    };
+  }
+}
+
+/** Ceux qui ont le plus souvent vu juste ; à égalité, avec le moins de paris. */
+export function bestPredictors(players: readonly Player[]): Player[] {
+  const right = (player: Player) => player.predictionTally?.right ?? 0;
+  const total = (player: Player) => player.predictionTally?.total ?? 0;
+  const mostRight = Math.max(0, ...players.map(right));
+  if (mostRight === 0) return [];
+  const best = players.filter(player => right(player) === mostRight);
+  const fewest = Math.min(...best.map(total));
+  return best.filter(player => total(player) === fewest);
 }

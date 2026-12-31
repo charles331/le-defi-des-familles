@@ -7,9 +7,11 @@ interface LiveChatProps {
   /** Absent sur la tablette du milieu : elle montre les réactions sans en envoyer. */
   onSendEmoji?: (emoji: string) => void;
   emojiEvent: EmojiReaction | null;
+  /** Fait passer les réactions devant la carte, qui les cachait. */
+  isOverCard?: boolean;
 }
 
-export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) => {
+export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent, isOverCard = false }) => {
   const [floatingEmojis, setFloatingEmojis] = useState<(EmojiReaction & { x: number })[]>([]);
   // La palette des huit réactions faisait une barre de plus de trois cents pixels
   // en bas de l'écran, en permanence, sur un téléphone où le plateau se joue déjà
@@ -84,7 +86,7 @@ export const LiveChat: React.FC<LiveChatProps> = ({ onSendEmoji, emojiEvent }) =
   return (
     <>
       {/* Floating Animated Emoji Overlay */}
-      <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden">
+      <div className={`fixed inset-0 pointer-events-none overflow-hidden ${isOverCard ? 'z-[60]' : 'z-40'}`}>
         {floatingEmojis.map((item) => (
           <div
             key={item.id}

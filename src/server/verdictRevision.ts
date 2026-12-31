@@ -1,5 +1,6 @@
 import { BoardConfig, GameSettings, GameState } from '../types';
 import { resolveAnswer } from './gameEngine';
+import { tallyPredictions } from './predictions';
 import { cardReaderId, isCardReadAloud } from './turnRoles';
 
 /**
@@ -53,6 +54,7 @@ export function reviseVerdict(
   const index = state.players.findIndex(player => player.id === undo?.playerId);
   if (!undo || index < 0 || undo.isCorrect === isCorrect) return false;
 
+  tallyPredictions(state, undo.question.id, undo.isCorrect, -1);
   Object.assign(state.players[index], undo.before);
   state.activePlayerIndex = index;
   state.currentQuestion = undo.question;

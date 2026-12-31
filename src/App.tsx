@@ -13,7 +13,7 @@ import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
-import { canPredict } from './server/predictions';
+import { canPredict, isOnlooker } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
@@ -381,6 +381,12 @@ export default function App() {
     }
   };
 
+  const handleFinishReading = () => {
+    if (socket && gameState) {
+      socket.emit('finish-reading', { roomCode: gameState.roomCode });
+    }
+  };
+
   const handlePredict = (willKnow: boolean) => {
     if (socket && gameState) {
       socket.emit('predict', { roomCode: gameState.roomCode, willKnow });
@@ -688,6 +694,8 @@ export default function App() {
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
+            onFinishReading={handleFinishReading}
+            onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -726,6 +734,8 @@ export default function App() {
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
+            onFinishReading={handleFinishReading}
+            onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
             onUseBonus={handleUseBonus}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
@@ -762,7 +772,12 @@ export default function App() {
       )}
 
       {/* Live Reactions Emoji Toolbar & Overlay */}
-      <LiveChat onSendEmoji={handleSendEmoji} emojiEvent={emojiEvent} />
+      <LiveChat
+        onSendEmoji={handleSendEmoji}
+        emojiEvent={emojiEvent}
+        // Celui qui cherche et celui qui lit restent au calme jusqu'au verdict.
+        isOverCard={gameState.phase === 'evaluating' || (gameState.phase === 'question' && isOnlooker(gameState, currentUserId))}
+      />
     </div>
   );
 

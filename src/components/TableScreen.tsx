@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
+import { BookOpen, CheckCircle2, Gift, HelpCircle, Timer, WifiOff, XCircle } from 'lucide-react';
 import { GameState } from '../types';
 import { PredictionReveal, PredictionWaiting } from './Predictions';
 import { AVATARS } from '../data/avatars';
@@ -14,6 +14,8 @@ import { usePrefersReducedMotion } from '../utils/motion';
 import { useFitZoom } from '../utils/useFitZoom';
 import { GameCanvasBoard } from './GameCanvasBoard';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { VerdictBanner } from './VerdictBanner';
+import { useReadingSeconds } from '../utils/useReadingSeconds';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
 
 interface TableScreenProps {
@@ -86,7 +88,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
     ? gameState.bonusAwardedThisTurn
     : null;
   const { boxRef, contentRef } = useFitZoom([
-    gameState.phase, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
+    gameState.phase, gameState.lastAnswerResult?.isCorrect, question?.id, showCard, showWheel, wheelSpin.settled, recap?.question,
     gameState.predictions?.bets.length, gameState.activePlayerIndex, gameState.bigLeapThisTurn, gameState.activeQuestionBonus?.type, gameState.readerId,
     ...gameState.players.map(player => `${player.name}${player.isConnected}${Object.values(player.bonuses ?? {})}`),
   ].join('|'));
@@ -242,12 +244,17 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
   const hidden = gameState.activeQuestionBonus?.type === 'fifty_fifty'
     ? gameState.activeQuestionBonus.hiddenOptionIndexes
     : [];
+  const readingSeconds = useReadingSeconds(result ? null : gameState.questionStartTime, gameState.isPaused ? gameState.pausedAt ?? null : null);
   const reader = isCardReadAloud(gameState.settings)
     ? gameState.players.find(player => player.id === cardReaderId(gameState))
     : undefined;
 
   return (
     <section className="overflow-hidden rounded-3xl border-[6px] bg-slate-900" style={{ borderColor: category.color }}>
+      {/* Le verdict prend la place du bandeau : le nom et l'avatar y sont, en plus grand. */}
+      {result && activePlayer ? (
+        <VerdictBanner player={activePlayer} result={result} categories={resolveBoardCategories(gameState.boardCategories)} />
+      ) : (
       <div
         className="flex items-center justify-between gap-3 px-4 pb-3 pt-1.5 text-slate-950"
         style={{ backgroundColor: category.color }}
@@ -266,25 +273,28 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
           <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xl font-black text-white ${
             remaining <= 5 ? 'bg-red-700' : 'bg-slate-950/85'
           }`}>
-            <Timer className="h-5 w-5" /> {remaining}s
+            {readingSeconds > 0 ? <><BookOpen className="h-5 w-5" /> Lecture</> : <><Timer className="h-5 w-5" /> {remaining}s</>}
           </span>
         )}
       </div>
+      )}
 
       <div className="space-y-4 p-5">
         {reader && !result && (
           <p className="text-sm font-bold text-amber-300">
             {reader.isConnected
-              ? `📖 ${reader.name} lit la carte à voix haute`
+              ? `📖 ${reader.name} lit la carte à voix haute${readingSeconds > 0 ? ` · chrono dans ${readingSeconds} s` : ''}`
               : `📵 ${reader.name} a perdu la connexion : un autre joueur lira la carte s’il ne revient pas`}
           </p>
         )}
         <p className="text-2xl font-black leading-snug text-white">{typeset(question.question)}</p>
 
         {format !== 'open' ? (
-          <ul className="grid gap-2.5 portrait:grid-cols-2">
+          <ul className={`grid gap-2.5 ${result?.isCorrect ? '' : 'portrait:grid-cols-2'}`}>
             {question.options.map((option, index) => {
               if (hidden.includes(index) && !result) return null;
+              // Au verdict, la bonne réponse et celle du joueur suffisent, et se lisent de plus loin.
+              if (result && index !== question.correctAnswerIndex && index !== result.selectedOption) return null;
               const isSolution = result !== null && index === question.correctAnswerIndex;
               const isMistake = result !== null && !isSolution && index === result.selectedOption;
               return (
@@ -295,9 +305,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
                       ? 'border-emerald-400 bg-emerald-700 text-white'
                       : isMistake
                         ? 'border-red-400 bg-red-600 text-white'
-                        : result
-                          ? 'border-slate-800 text-slate-500'
-                          : 'border-slate-700 bg-slate-800 text-slate-100'
+                        : 'border-slate-700 bg-slate-800 text-slate-100'
                   }`}
                 >
                   {format === 'mcq' && (
@@ -326,10 +334,6 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
 
         {result && (
           <>
-            <p className={`text-xl font-black ${result.isCorrect ? 'text-emerald-300' : 'text-red-300'}`}>
-              {result.isCorrect ? 'Bonne réponse !' : 'Raté !'}{result.isRevised && ' (verdict corrigé)'}
-              {result.earnedWedge && ` 🍰 Camembert ${CATEGORIES[result.earnedWedge].name} gagné !`}
-            </p>
             {gameState.predictions && (
               <PredictionReveal bets={gameState.predictions.bets} players={gameState.players} isCorrect={result.isCorrect} />
             )}

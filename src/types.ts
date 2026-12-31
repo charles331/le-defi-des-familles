@@ -85,6 +85,8 @@ export interface Player {
   isReady: boolean;
   score: number;
   correctAnswersCount: number;
+  /** Bilan des pronostics de la partie : une mention à la fin, jamais des points. */
+  predictionTally?: { right: number; total: number };
   totalAnswersCount: number;
   isConnected: boolean;
   /**

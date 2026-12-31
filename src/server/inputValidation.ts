@@ -256,6 +256,9 @@ export function reviveStoredPlayer(raw: unknown): Player | null {
     isReady: raw.isReady === true,
     score: finiteOr(raw.score, 0),
     correctAnswersCount: finiteOr(raw.correctAnswersCount, 0),
+    predictionTally: isPlainObject(raw.predictionTally)
+      ? { right: finiteOr(raw.predictionTally.right, 0), total: finiteOr(raw.predictionTally.total, 0) }
+      : undefined,
     totalAnswersCount: finiteOr(raw.totalAnswersCount, 0),
     isConnected: false,
     bonuses,

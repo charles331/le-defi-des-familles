@@ -221,6 +221,18 @@ test('les spectateurs parient, changent d’avis, et la table ne voit que leur n
   }
 });
 
+test('le chrono attend que le lecteur ait fini de lire', async () => {
+  const ctx = await startedTable(['Léa', 'Tom', 'Zoé'], { isReaderMode: true, enableBonuses: false, timerSeconds: 30 });
+  await reachQuestion(ctx);
+  assert.ok(ctx.room.gameState.questionStartTime! > Date.now() + 10_000, 'départ posé dans l’avenir');
+  const reader = ctx.phones.find(phone => phone.socket.id === ctx.room.gameState.readerId)!;
+  for (const other of [ctx.tablet, ...ctx.phones.filter(phone => phone !== reader)]) other.socket.emit('finish-reading', { roomCode: ctx.roomCode });
+  await settle();
+  assert.ok(ctx.room.gameState.questionStartTime! > Date.now() + 10_000, 'personne d’autre ne le lance');
+  reader.socket.emit('finish-reading', { roomCode: ctx.roomCode });
+  await until(() => ctx.tablet.state.questionStartTime <= Date.now(), 'chrono lancé');
+});
+
 test('chacun arrive avec son propre avatar, même sans avoir touché à son profil', async () => {
   const { tablet } = await table(['Léa', 'Tom', 'Zoé']);
   assert.equal(new Set(tablet.state.players.map((p: any) => p.avatarId)).size, 3);

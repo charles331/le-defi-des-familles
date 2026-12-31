@@ -11,6 +11,8 @@ import { typeset, typesetExplanation } from '../utils/displayText';
 import { SurpriseWheelDisc, useSurpriseWheel } from './SurpriseWheel';
 import { BONUS_LOOK, jokerCanEarnWedge } from '../server/bonuses';
 import { soundManager } from '../utils/sound';
+import { REACTION_EMOJIS } from '../config/reactions';
+import { useReadingSeconds } from '../utils/useReadingSeconds';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
 import { Timer, CheckCircle2, XCircle, Sparkles, HelpCircle, ArrowRight, Eye, EyeOff, BookOpen, Gift, Undo2 } from 'lucide-react';
 
@@ -51,6 +53,10 @@ interface QuestionModalProps {
   /** Les pronostics visibles d'ici, et de quoi en poser un quand on regarde. */
   predictions?: GameState['predictions'];
   onPredict?: (willKnow: boolean) => void;
+  /** « J'ai fini de lire » : lance le chrono. */
+  onFinishReading?: () => void;
+  /** Fourni à ceux qui regardent : la carte couvre le bouton de réactions du plateau. */
+  onReact?: (emoji: string) => void;
   onUseBonus: (bonusType: BonusType) => void;
   onNextTurn: () => void;
   /** Fourni au seul lecteur, quand le verdict peut encore se corriger. */
@@ -89,6 +95,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   onSelectAnswer,
   predictions,
   onPredict,
+  onFinishReading,
+  onReact,
   onUseBonus,
   onNextTurn,
   onReviseVerdict,
@@ -217,10 +225,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // already waits until the device has been handed over and the reader is ready.
   const effectiveTimerSeconds = resolveQuestionTimerSeconds(timerSeconds);
 
+  // Le temps de la lecture, le chrono est posé mais ne court pas encore.
+  const readingSeconds = useReadingSeconds(isAnswered ? null : questionStartTime);
+  const showsReadingDone = isIReader && !isAnswered && readingSeconds > 0 && selectedIdx === null;
+
   const [timeLeft, setTimeLeft] = useState<number>(() => {
     if (effectiveTimerSeconds <= 0) return 999;
     if (questionStartTime && !(isReaderMode && isLocalMode)) {
-      const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+      const elapsed = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
       return Math.max(0, effectiveTimerSeconds - elapsed);
     }
     return effectiveTimerSeconds;
@@ -238,7 +250,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   useEffect(() => {
     let initial = effectiveTimerSeconds <= 0 ? 999 : effectiveTimerSeconds;
     if (effectiveTimerSeconds > 0 && questionStartTime && !(isReaderMode && isLocalMode)) {
-      const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+      const elapsed = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
       initial = Math.max(0, effectiveTimerSeconds - elapsed);
     }
     timeLeftRef.current = initial;
@@ -252,7 +264,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     const interval = setInterval(() => {
       let remaining = effectiveTimerSeconds;
       if (questionStartTime && !(isReaderMode && isLocalMode)) {
-        const elapsed = Math.floor((Date.now() - questionStartTime) / 1000);
+        const elapsed = Math.max(0, Math.floor((Date.now() - questionStartTime) / 1000));
         remaining = Math.max(0, effectiveTimerSeconds - elapsed);
       } else {
         remaining = Math.max(0, timeLeftRef.current - 1);
@@ -472,8 +484,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {/* Timer Countdown Badge */}
           {showTimer && (
             <div className={`flex shrink-0 items-center gap-1 rounded-full bg-slate-950/85 px-2.5 py-1 text-sm font-black ${timeLeft <= 5 ? 'text-red-300' : 'text-white'}`}>
-              <Timer className="h-3.5 w-3.5" />
-              <span>{timeLeft}s</span>
+              {readingSeconds > 0 ? <BookOpen className="h-3.5 w-3.5" /> : <Timer className="h-3.5 w-3.5" />}
+              <span>{readingSeconds > 0 ? 'Lecture' : `${timeLeft}s`}</span>
             </div>
           )}
         </div>
@@ -894,7 +906,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             Sur une carte ouverte non encore jugée, le geste (révéler / réussi /
             raté) vit dans le corps : la barre ne réapparaît qu'après le verdict,
             pour passer au joueur suivant. */}
-        {canAnswer && !(isOpenFormat && !isAnswered) && (
+        {canAnswer && (!isOpenFormat || isAnswered || showsReadingDone) && (
           <div className="shrink-0 border-t border-slate-200 bg-white/95 px-3 py-2.5 backdrop-blur max-sm:pb-[max(0.625rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900/95">
             {isAnswered && onReviseVerdict && lastAnswerResult && (
               <button
@@ -922,6 +934,15 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                       : 'Passer au Joueur Suivant ➡️'}
                 </span>
                 <ArrowRight className="h-4 w-4 stroke-[3]" />
+              </button>
+            ) : showsReadingDone ? (
+              <button
+                type="button"
+                onClick={() => { soundManager.playClick(); onFinishReading?.(); }}
+                className="tap-target flex w-full flex-col items-center rounded-2xl bg-amber-500 py-2 text-base font-black text-slate-950 shadow-lg hover:bg-amber-400"
+              >
+                J’ai fini de lire
+                <span className="text-xs font-bold">Le chrono part tout seul dans {readingSeconds} s</span>
               </button>
             ) : (
               <>
@@ -953,6 +974,22 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 </p>
               </>
             )}
+          </div>
+        )}
+
+        {onReact && (
+          <div className="grid shrink-0 grid-cols-8 border-t border-slate-200 px-1 py-1.5 max-sm:pb-[max(0.375rem,env(safe-area-inset-bottom))] dark:border-slate-800">
+            {REACTION_EMOJIS.map(emoji => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => onReact(emoji)}
+                aria-label={`Réagir avec ${emoji}`}
+                className="flex h-12 items-center justify-center rounded-xl text-2xl transition-transform active:scale-90"
+              >
+                {emoji}
+              </button>
+            ))}
           </div>
         )}
 
