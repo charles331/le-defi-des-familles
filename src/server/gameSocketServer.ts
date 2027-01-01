@@ -1681,7 +1681,7 @@ export function attachGameSocketServer(
       // ou un client bricolé, la noyer.
       const now = Date.now();
       if (now - lastPredictionAt < PREDICTION_MIN_INTERVAL_MS) return;
-      if (!placePrediction(room.gameState, socket.id, data.willKnow)) return;
+      if (!placePrediction(room.gameState, socket.id, data.willKnow, now)) return;
       lastPredictionAt = now;
       emitGameState(room);
     });

@@ -199,7 +199,7 @@ test('à la fin du temps, le choix touché compte même si le lecteur sonne le p
   assert.equal(answerAtTimeout({ id: 'q1', format: 'open' }, { questionId: 'q1', optionIndex: 0 }), -1);
 });
 
-test('les spectateurs parient, changent d’avis, et la table ne voit que leur nom', async () => {
+test('les spectateurs parient une seule fois, et la table ne voit que leur nom', async () => {
   const ctx = await startedTable(['Léa', 'Tom', 'Zoé'], { isReaderMode: true, enableBonuses: false });
   await reachQuestion(ctx);
   const player = ctx.active();
@@ -213,9 +213,12 @@ test('les spectateurs parient, changent d’avis, et la table ne voit que leur n
   assert.equal(ctx.room.gameState.predictions ?? null, null);
 
   bet(watcher, true);
+  await until(() => watcher.state.predictions?.bets[0]?.willKnow === true, 'pari posé');
+  // Au-delà du délai entre deux paris : c'est bien la règle qui refuse, pas le débit.
   await new Promise(resolve => setTimeout(resolve, 300));
   bet(watcher, false);
-  await until(() => watcher.state.predictions?.bets[0]?.willKnow === false, 'avis changé');
+  await settle();
+  assert.equal(ctx.room.gameState.predictions?.bets[0]?.willKnow, true, 'un pari posé ne se change plus');
   for (const other of [player, reader, ctx.tablet]) {
     assert.deepEqual(other.state.predictions.bets, [{ playerId: watcher.socket.id }]);
   }

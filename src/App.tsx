@@ -14,7 +14,7 @@ import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
 import { jokerBlock } from './server/bonuses';
-import { canPredict, isOnlooker } from './server/predictions';
+import { canPredict, predictionsCloseAt, isOnlooker } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
@@ -714,6 +714,7 @@ export default function App() {
             onSubmitAnswer={handleSubmitAnswer}
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
+            predictionsCloseAt={predictionsCloseAt(gameState)}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
             onFinishReading={handleFinishReading}
             onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
@@ -754,6 +755,7 @@ export default function App() {
             onSubmitAnswer={handleSubmitAnswer}
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
+            predictionsCloseAt={predictionsCloseAt(gameState)}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
             onFinishReading={handleFinishReading}
             onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
