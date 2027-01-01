@@ -120,14 +120,15 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                     rank === 0 ? 'bg-amber-500/10 border-amber-500 text-amber-300 font-bold' : 'bg-slate-900 border-slate-800 text-slate-300'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-lg">{medals[rank] || '🏅'}</span>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="text-lg">{medals[rank] || `${rank + 1}.`}</span>
                     <span className="text-xl">{pAvatar.emoji}</span>
-                    <span className="text-sm font-bold">{p.name}</span>
+                    <span className="min-w-0 break-words text-left text-sm font-bold">{p.name}</span>
                   </div>
 
-                  <div className="text-xs font-mono font-semibold">
-                    {p.wedges.length}/{wedgesToWin} {wedgesToWin === 1 ? 'camembert' : 'camemberts'} ({p.score} pts)
+                  <div className="shrink-0 whitespace-nowrap pl-2 text-right text-xs font-semibold leading-snug">
+                    <div>{p.wedges.length}/{wedgesToWin} {wedgesToWin === 1 ? 'camembert' : 'camemberts'}</div>
+                    <div className="opacity-80">{p.score} pts</div>
                   </div>
                 </div>
               );

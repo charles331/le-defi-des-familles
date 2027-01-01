@@ -310,6 +310,10 @@ Points de vigilance connus :
   catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
   teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un
   écran plein cadre qui le monte doit porter `isolate`.
+- Les huit couleurs de catégorie se distinguent **deux à deux** : n'importe quelles six
+  tombent sur le même plateau. Deux oranges et deux bleus s'y confondaient, signalé en
+  partie ; `tests/categoryColors.test.ts` garde l'écart. Une case spéciale ne prend pas
+  la teinte d'une catégorie voisine.
 - Une case camembert se reconnaît à son **socle doré plein** et à son porte-camemberts :
   un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la

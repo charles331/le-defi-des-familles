@@ -1,5 +1,10 @@
 import { CategoryInfo, CategoryId } from '../types';
 
+/**
+ * Huit couleurs qu'on distingue d'un bout à l'autre de la table. Signalé en partie : deux
+ * oranges et deux bleus se confondaient. Deux catégories peuvent toujours tomber sur le même
+ * plateau : l'écart entre toutes les paires est vérifié par `tests/categoryColors.test.ts`.
+ */
 export const CATEGORIES: Record<CategoryId, CategoryInfo> = {
   histoire: {
     id: 'histoire',
@@ -24,7 +29,7 @@ export const CATEGORIES: Record<CategoryId, CategoryInfo> = {
   cinema: {
     id: 'cinema',
     name: 'Cinéma & Séries',
-    color: '#EC4899', // Pink
+    color: '#F472B6', // Rose clair
     badgeBg: 'bg-pink-100 dark:bg-pink-900/40',
     badgeText: 'text-pink-800 dark:text-pink-300',
     borderColor: 'border-pink-500',
@@ -34,7 +39,7 @@ export const CATEGORIES: Record<CategoryId, CategoryInfo> = {
   sciences: {
     id: 'sciences',
     name: 'Sciences & Nature',
-    color: '#10B981', // Emerald / Green
+    color: '#16A34A', // Vert franc
     badgeBg: 'bg-emerald-100 dark:bg-emerald-900/40',
     badgeText: 'text-emerald-800 dark:text-emerald-300',
     borderColor: 'border-emerald-500',
@@ -44,7 +49,7 @@ export const CATEGORIES: Record<CategoryId, CategoryInfo> = {
   art: {
     id: 'art',
     name: 'Art & Littérature',
-    color: '#8B5CF6', // Purple
+    color: '#7C3AED', // Violet profond, loin du bleu
     badgeBg: 'bg-purple-100 dark:bg-purple-900/40',
     badgeText: 'text-purple-800 dark:text-purple-300',
     borderColor: 'border-purple-500',
@@ -64,7 +69,7 @@ export const CATEGORIES: Record<CategoryId, CategoryInfo> = {
   popculture: {
     id: 'popculture',
     name: 'Pop Culture & Musique',
-    color: '#06B6D4', // Cyan
+    color: '#67E8F9', // Bleu glacier, très clair
     badgeBg: 'bg-cyan-100 dark:bg-cyan-900/40',
     badgeText: 'text-cyan-800 dark:text-cyan-300',
     borderColor: 'border-cyan-500',
@@ -74,7 +79,7 @@ export const CATEGORIES: Record<CategoryId, CategoryInfo> = {
   gastronomie: {
     id: 'gastronomie',
     name: 'Gastronomie',
-    color: '#D97706', // Warm Amber
+    color: '#92400E', // Brun chocolat, loin de l'orange
     badgeBg: 'bg-amber-200 dark:bg-amber-950',
     badgeText: 'text-amber-900 dark:text-amber-200',
     borderColor: 'border-amber-600',

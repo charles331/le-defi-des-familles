@@ -26,8 +26,8 @@ function renderVictory(wedgesToWin: number) {
 
 test('le classement final compte les camemberts sur l’objectif de la partie', () => {
   const html = renderVictory(4);
-  assert.match(html, /4\/4 camemberts \(900 pts\)/);
-  assert.match(html, /1\/4 camemberts \(300 pts\)/);
+  assert.match(html, /4\/4 camemberts<\/div><div[^>]*>900 pts/);
+  assert.match(html, /1\/4 camemberts<\/div><div[^>]*>300 pts/);
   assert.match(html, /Les 4 camemberts récoltés/);
   assert.doesNotMatch(html, /\/6/);
 });
@@ -38,6 +38,6 @@ test('avec l’objectif par défaut, rien ne change', () => {
 
 test('un seul camembert à gagner s’écrit au singulier', () => {
   const html = renderVictory(1);
-  assert.match(html, /4\/1 camembert \(/);
+  assert.match(html, /4\/1 camembert</);
   assert.match(html, /Le camembert récolté/);
 });

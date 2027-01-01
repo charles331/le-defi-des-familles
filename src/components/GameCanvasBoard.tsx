@@ -90,7 +90,8 @@ const BOARD_LAYER = {
 } as const;
 
 const SPECIAL_TILES = {
-  reroll: { color: '#06B6D4', label: 'Re-lance', icon: RefreshCw },
+  // Ni bleu, ni glacier : ces teintes-là sont des catégories.
+  reroll: { color: '#94A3B8', label: 'Re-lance', icon: RefreshCw },
   surprise: { color: '#EC4899', label: 'Surprise', icon: Gift },
   hub: { color: '#F59E0B', label: 'Centre', icon: Star }
 } as const;
