@@ -210,6 +210,10 @@ Points de vigilance connus :
   oublié — le dé restait posé au milieu du plateau puis sautait dans son coin au
   lancer suivant. Le client ne s'y fie plus : en phase `rolling`, il ignore la
   poussée et remet le dé dans son coin, quoi qu'ait envoyé le serveur.
+- En mode tablette, on lance aussi en **retournant le téléphone** (`PourDie`, `phoneFlip`,
+  ADR 0017), le pouce sur le dé. Le capteur n'est écouté que sous le pouce, et relâcher lance
+  toujours : ne jamais faire dépendre un tour d'un capteur ou d'une autorisation. Safari
+  **et** Chrome demandent l'accord, et l'accord ne prouve rien : seule une mesure compte.
 - Les bonus ne se dépensent pas tous au même endroit. 50/50 et Joker camembert
   s'arment sur la carte (`useBonus`, phase `question`) ; le **Grand saut** se joue
   sur le plateau (`useLeapBonus`, phase `moving`, ADR 0008) et double le dé sans

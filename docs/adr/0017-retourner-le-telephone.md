@@ -1,0 +1,29 @@
+# ADR 0017 — Retourner le téléphone pour lancer le dé
+
+Statut : accepté, sensibilité à régler après essai sur de vrais téléphones
+
+## Contexte
+
+Demandé par le propriétaire du projet : avec la tablette au milieu de la table, retourner son
+téléphone comme un gobelet et voir le dé rouler sur la tablette.
+
+## Décision
+
+- **Le pouce tient le dé pendant le geste.** Sans lui, poser son téléphone face contre la
+  table lancerait le dé. Le capteur n'est écouté que pendant ce temps : il ne coûte rien à la
+  batterie le reste de la partie.
+- **Relâcher lance toujours**, glissé, appui ou geste interrompu. Le dé du coin reste là.
+  Aucun tour ne dépend d'un capteur ou d'une autorisation.
+- **Le geste fait le vol, le hasard fait la face** (ADR 0005). La vitesse donne la poussée, le
+  côté où l'on verse donne l'écart de direction. Le serveur ne reçoit que ces deux nombres, déjà
+  bornés ; les mesures ne quittent pas le téléphone.
+- **Mode tablette seulement.** Ailleurs, celui qui retourne son écran ne voit plus le plateau.
+
+## Conséquences
+
+- `accelerometer` et `gyroscope` s'ouvrent à notre page seule dans la `Permissions-Policy` ;
+  le magnétomètre reste fermé.
+- Safari et Chrome demandent l'accord, après un toucher. Un accord ne prouve pas qu'un capteur
+  existe : le gobelet n'apparaît qu'après une première mesure.
+- On suit le haut du monde vu du téléphone, et non les angles bruts, qui sautent à la verticale.
+- Les seuils (`phoneFlip.ts`) sont posés sans essai en main : ce sont eux qu'on réglera.

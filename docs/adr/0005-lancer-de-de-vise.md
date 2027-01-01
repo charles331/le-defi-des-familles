@@ -7,6 +7,7 @@ garde le chemin qui y a mené.*
 - Statut : accepté
 - Date : 2026-08-06
 - Portée : mécanique du lancer de dé (client et serveur)
+- Complété par l'ADR 0017 : en mode tablette, retourner le téléphone pousse aussi le dé.
 - Révisé le 2026-08-07 : **la visée est retirée**, la face redevient un sixième
   chacune, et le geste garde le vol (voir la dernière révision).
 - Révisé le 2026-08-06 : la jauge de visée est retirée, et la poussée gouverne

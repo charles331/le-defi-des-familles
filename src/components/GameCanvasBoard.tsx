@@ -28,6 +28,8 @@ import {
   MoveRight
 } from 'lucide-react';
 import { soundManager } from '../utils/sound';
+import { useFlipAccess } from '../utils/phoneFlip';
+import { PourDie } from './PourDie';
 import { DICE_REST, describeFlight, flightToPixels } from '../server/diceThrow';
 import { isCardReadAloud } from '../server/turnRoles';
 import { EASE_OUT_SOFT, readableInk, useMediaQuery, usePrefersReducedMotion, withAlpha } from '../utils/motion';
@@ -704,6 +706,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   const showPassDeviceScreen =
     showTurnIntro && gameState.settings.isLocalMode && gameState.phase === 'rolling' && isMyTurn;
 
+  // Devant la tablette, le téléphone devient le gobelet. Le dé du coin reste là : il sert
+  // à qui préfère son doigt, ou dont le téléphone refuse le capteur.
+  const canPour = gameState.settings.isTabletMode === true && isMyTurn
+    && gameState.phase === 'rolling' && gameState.isPaused !== true;
+  const flip = useFlipAccess(canPour);
+
   const phaseHint = () => {
     // Tant que le dé n'est pas posé, on ne parle pas encore de destination :
     // l'annoncer laissait entendre que le résultat était connu.
@@ -1207,6 +1215,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             </div>
           )}
         </motion.div>
+
+        {canPour && flip.access !== 'none' && !hasRequestedRoll && !isRollingLocally && (
+          <div className="absolute inset-0 pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: BOARD_LAYER.overlay }}>
+            <PourDie access={flip.access} onRequestAccess={flip.request} onThrow={handleRollClick} />
+          </div>
+        )}
 
         {/* --------------------------------------------------- board overlays */}
         {/* Dim while the die tumbles, without hiding the board */}
