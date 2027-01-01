@@ -39,7 +39,7 @@ export const PourDie: React.FC<PourDieProps> = ({ access, onRequestAccess, onThr
       <button type="button" onClick={onRequestAccess} className={`${circle} border-amber-400`}>
         <span className="text-4xl" aria-hidden="true">📱</span>
         <span className="text-base font-black leading-tight">Lancer en retournant le téléphone</span>
-        <span className="text-sm font-bold text-amber-300">Touchez, puis « Autoriser »</span>
+        <span className="text-sm font-bold text-amber-300">Touchez, puis « Autoriser »</span>
       </button>
     );
   }
