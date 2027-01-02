@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { PREDICTION_STREAK_GOAL } from '../server/predictions';
@@ -7,6 +7,8 @@ import { buildBoard, resolveBoardCategories, resolveTilePath } from '../data/boa
 import { CATEGORIES } from '../data/categories';
 import { AVATARS } from '../data/avatars';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { CATEGORY_ICONS } from './categoryIcons';
+import { PawnStyleContext } from './pawnStyle';
 import { PlayerPawn3D } from './PlayerPawn3D';
 import { Dice3D } from './Dice3D';
 import {
@@ -28,6 +30,9 @@ import {
   MoveRight
 } from 'lucide-react';
 import { soundManager } from '../utils/sound';
+import { useFlipAccess } from '../utils/phoneFlip';
+import { knowsThrow, rememberThrow } from '../utils/throwTips';
+import { PourDie } from './PourDie';
 import { DICE_REST, describeFlight, flightToPixels } from '../server/diceThrow';
 import { isCardReadAloud } from '../server/turnRoles';
 import { EASE_OUT_SOFT, readableInk, useMediaQuery, usePrefersReducedMotion, withAlpha } from '../utils/motion';
@@ -56,17 +61,6 @@ interface GameCanvasBoardProps {
  * moindre écart entre elles et les cases se voit immédiatement.
  */
 
-const CATEGORY_ICONS: Record<CategoryId, React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>> = {
-  histoire: Landmark,
-  geographie: Globe,
-  cinema: Film,
-  sciences: Microscope,
-  art: Palette,
-  sports: Trophy,
-  popculture: Music,
-  gastronomie: Utensils
-};
-
 /**
  * Les couches du plateau, dans l'ordre où elles se recouvrent.
  *
@@ -88,7 +82,8 @@ const BOARD_LAYER = {
 } as const;
 
 const SPECIAL_TILES = {
-  reroll: { color: '#06B6D4', label: 'Re-lance', icon: RefreshCw },
+  // Ni bleu, ni glacier : ces teintes-là sont des catégories.
+  reroll: { color: '#94A3B8', label: 'Re-lance', icon: RefreshCw },
   surprise: { color: '#EC4899', label: 'Surprise', icon: Gift },
   hub: { color: '#F59E0B', label: 'Centre', icon: Star }
 } as const;
@@ -318,16 +313,25 @@ function qgBadgeSpot(tile: { x: number; y: number }, radius: number, isGrid: boo
 }
 
 /**
- * Le porte-camemberts des joueurs, avec la part de cette case remplie : le même
- * dessin que dans les scores dit ce que la case rapporte.
+ * Ce que rapporte une case au bord doré. Avec le camembert, la part remplie du porte-camemberts ;
+ * avec le « ? », une étoile : l'emblème à gagner est déjà dessiné, en grand, sur la case.
  */
-const CamembertBadge: React.FC<{ x: number; y: number; color: string }> = ({ x, y, color }) => (
-  <g transform={`translate(${x}, ${y})`}>
-    <circle r="22" fill="#050B18" stroke="#FFFFFF" strokeWidth="3" />
-    <path d="M 0 0 L 0 -17 A 17 17 0 0 1 14.7 8.5 Z" fill={color} stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
-    <path d="M 0 0 L 14.7 8.5 M 0 0 L -14.7 8.5 M 0 0 L -14.7 -8.5 M 0 0 L 0 17" stroke="#64748B" strokeWidth="2" />
-  </g>
-);
+const PrizeBadge: React.FC<{ x: number; y: number; color: string }> = ({ x, y, color }) => {
+  const { style } = useContext(PawnStyleContext);
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <circle r="22" fill="#050B18" stroke="#FFFFFF" strokeWidth="3" />
+      {style === 'question' ? (
+        <path d="M0 -15L4.4 -5.5L14.5 -4.6L6.9 2.2L9.2 12.2L0 6.9L-9.2 12.2L-6.9 2.2L-14.5 -4.6L-4.4 -5.5Z" fill="#FDE047" />
+      ) : (
+        <>
+          <path d="M 0 0 L 0 -17 A 17 17 0 0 1 14.7 8.5 Z" fill={color} stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M 0 0 L 14.7 8.5 M 0 0 L -14.7 8.5 M 0 0 L -14.7 -8.5 M 0 0 L 0 17" stroke="#64748B" strokeWidth="2" />
+        </>
+      )}
+    </g>
+  );
+};
 
 const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   gameState,
@@ -427,9 +431,9 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   const destinationLabel = (tile: BoardTile) => {
     if (tile.type === 'hub') return 'Centre du plateau (Victoire)';
     if (tile.type === 'reroll') return 'Case Re-lance (Rejouer)';
-    if (tile.type === 'surprise') return 'Case Surprise (Joker)';
+    if (tile.type === 'surprise') return 'Case Surprise';
     const category = tile.categoryId ? CATEGORIES[tile.categoryId]?.name : null;
-    return `${category || tile.label}${tile.type === 'camembert' || tile.isCamembert ? ' · 🏆 Q.G. Camembert' : ''}`;
+    return `${category || tile.label}${tile.type === 'camembert' || tile.isCamembert ? ' · 🏆 Q.G. Emblème' : ''}`;
   };
 
   // ------------------------------------------------------------- measurements
@@ -552,8 +556,10 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     []
   );
 
-  const handleRollClick = (push: { power: number; angle: number } | null) => {
-    if (!isMyTurn || gameState.phase !== 'rolling' || hasRequestedRoll) return;
+  const handleRollClick = (push: { power: number; angle: number } | null, isFlip = false) => {
+    if (!isMyTurn || gameState.phase !== 'rolling' || gameState.isPaused || hasRequestedRoll) return;
+
+    if (activePlayer) rememberThrow(isFlip ? 'flip' : 'swipe', activePlayer.name);
 
     setHasRequestedRoll(true);
     // Pas de culbute locale avant la réponse : le parcours vient du serveur, et
@@ -703,6 +709,18 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   // — et rien d'autre ne doit s'en servir pour se cacher.
   const showPassDeviceScreen =
     showTurnIntro && gameState.settings.isLocalMode && gameState.phase === 'rolling' && isMyTurn;
+
+  // Devant la tablette, le téléphone devient le gobelet. Le dé du coin reste là : il sert
+  // à qui préfère son doigt, ou dont le téléphone refuse le capteur.
+  const canPour = gameState.settings.isTabletMode === true && isMyTurn
+    && gameState.phase === 'rolling' && gameState.isPaused !== true;
+  const flip = useFlipAccess(canPour);
+  const isPouring = canPour && flip.access !== 'none';
+  // Le geste s'explique à chacun jusqu'à ce qu'il l'ait réussi une fois, puis plus jamais.
+  const activeName = activePlayer?.name ?? '';
+  const canThrow = isMyTurn && gameState.phase === 'rolling' && gameState.isPaused !== true;
+  const needsFlipTip = useMemo(() => canThrow && !knowsThrow('flip', activeName), [canThrow, activeName]);
+  const needsSwipeTip = useMemo(() => canThrow && !knowsThrow('swipe', activeName), [canThrow, activeName]);
 
   const phaseHint = () => {
     // Tant que le dé n'est pas posé, on ne parle pas encore de destination :
@@ -887,7 +905,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                           {tileShortLabel(tile)}
                         </span>
                         {(tile.type === 'camembert' || tile.isCamembert) && (
-                          <span className="block text-[10px] font-bold text-amber-300">🍰 Gagnez un camembert</span>
+                          <span className="block text-[10px] font-bold text-amber-300">⭐ Gagnez un emblème</span>
                         )}
                         {tile.type === 'reroll' && (
                           <span className="block text-[10px] font-bold text-cyan-300">Rejouez aussitôt</span>
@@ -1036,7 +1054,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   </g>
 
                   {isCamembert && (
-                    <CamembertBadge {...qgBadgeSpot(tile, radius, boardConfig.layout === 'grid')} color={color} />
+                    <PrizeBadge {...qgBadgeSpot(tile, radius, boardConfig.layout === 'grid')} color={color} />
                   )}
                 </g>
               );
@@ -1153,6 +1171,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     fanOffset={fanOffset}
                     stackIndex={positionInStack}
                     crowdedRow={isCrowded ? (isSecondRow ? 1 : 0) : null}
+                    croppedTop={hasWideTiles ? 0.03 : 0.005}
                     isFaded={gameState.phase === 'moving' && !isRevealingRoll && index !== gameState.activePlayerIndex}
                     reducedMotion={reducedMotion}
                   />
@@ -1201,12 +1220,31 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   // Contour net : le texte est posé à même la couleur du joueur, jaune comprise.
                   style={{ textShadow: '1px 1px 0 #020617, -1px 1px 0 #020617, 1px -1px 0 #020617, -1px -1px 0 #020617, 0 1px 5px #020617' }}
                 >
-                  {isMyTurn ? 'Glissez le dé' : activePlayer?.name}
+                  {!isMyTurn ? activePlayer?.name : !needsSwipeTip ? 'À vous !' : isPouring ? 'ou glissez' : 'Glissez le dé'}
                 </span>
               )}
             </div>
           )}
         </motion.div>
+
+        {isPouring && !hasRequestedRoll && !isRollingLocally && (
+          <div className="absolute inset-0 pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: BOARD_LAYER.overlay }}>
+            <PourDie access={flip.access} onRequestAccess={flip.request} onThrow={handleRollClick} isFirstTime={needsFlipTip} />
+          </div>
+        )}
+
+        {needsSwipeTip && !isPouring && dockMode === 'roll' && !showPassDeviceScreen && !hasRequestedRoll && !isRollingLocally && (
+          /* En retard d'une seconde : le capteur a le temps de répondre, et de proposer l'autre geste. */
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1, duration: 0.3 }}
+            className="pointer-events-none absolute bottom-[3%] right-[30%] max-w-[55%] rounded-2xl border border-amber-400 bg-slate-950/95 px-3 py-2 text-sm font-bold leading-tight text-amber-300"
+            style={{ zIndex: BOARD_LAYER.overlay }}
+          >
+            Posez le doigt sur le dé, glissez vers le centre et lâchez{'\u00a0'}👉
+          </motion.p>
+        )}
 
         {/* --------------------------------------------------- board overlays */}
         {/* Dim while the die tumbles, without hiding the board */}
@@ -1344,7 +1382,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     {player.id === effectiveUserId && <span className="text-amber-400"> · vous</span>}
                   </div>
                   <div className="text-[10px] font-medium text-slate-400">
-                    {player.wedges.length}/{target} camemberts
+                    {Math.min(player.wedges.length, target)}/{target} emblèmes
                     {gameState.settings.enableBonuses && BONUS_ROSTER.filter(type => (player.bonuses?.[type] ?? 0) > 0).map(type => (
                       <span key={type} className="ml-1.5 font-bold" style={{ color: BONUS_LOOK[type].color }}>
                         · {BONUS_LOOK[type].emoji} {BONUS_LOOK[type].short} × {player.bonuses?.[type]}
@@ -1367,9 +1405,9 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       <div className="no-scrollbar z-10 flex w-full items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold">
         <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-yellow-400/70 bg-slate-900 px-2 py-1">
           <svg viewBox="-24 -24 48 48" className="h-5 w-5" aria-hidden="true">
-            <CamembertBadge x={0} y={0} color="#EF4444" />
+            <PrizeBadge x={0} y={0} color="#EF4444" />
           </svg>
-          <span className="whitespace-nowrap text-yellow-300">Bord doré : camembert à gagner</span>
+          <span className="whitespace-nowrap text-yellow-300">Bord doré : emblème à gagner</span>
         </div>
         {boardCategories.map(categoryId => {
           const category = CATEGORIES[categoryId];

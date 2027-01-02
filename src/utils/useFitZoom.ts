@@ -9,6 +9,14 @@ import { useLayoutEffect, useRef } from 'react';
  */
 const FIT_ZOOMS = [1.6, 1.5, 1.4, 1.3, 1.2, 1.1, 1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52];
 
+/** En deçà, mieux vaut un prénom coupé qu'un écran illisible de loin. */
+const MIN_ZOOM_FOR_NAMES = 0.84;
+
+/** Un prénom (`data-fit`) est-il coupé ? Coupé, il prend moins de place, et le zoom semblait bon. */
+const hasCutName = (content: HTMLElement) =>
+  Array.from(content.querySelectorAll<HTMLElement>('[data-fit]'))
+    .some(name => name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1);
+
 export function useFitZoom(contentKey: string, enabled = true) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -30,7 +38,8 @@ export function useFitZoom(contentKey: string, enabled = true) {
       while (low < high) {
         const middle = (low + high) >> 1;
         content.style.setProperty('zoom', String(FIT_ZOOMS[middle]));
-        if (box.scrollHeight <= box.clientHeight) high = middle; else low = middle + 1;
+        const isReadable = FIT_ZOOMS[middle] <= MIN_ZOOM_FOR_NAMES || !hasCutName(content);
+        if (isReadable && box.scrollHeight <= box.clientHeight) high = middle; else low = middle + 1;
       }
       content.style.setProperty('zoom', String(FIT_ZOOMS[low]));
     };

@@ -12,6 +12,8 @@ import { reviseVerdict } from '../src/server/verdictRevision';
 import { GameState } from '../src/types';
 import { createGameState, createPlayer, testBoard, testQuestion, testSettings } from './fixtures';
 
+/** Juste après le tirage : les paris sont ouverts. */
+const NOW = 500;
 const settings = { ...testSettings, isReaderMode: true, enableBonuses: true, timerSeconds: 30 };
 const table = (overrides: Partial<GameState> = {}) => createGameState({
   settings,
@@ -26,7 +28,7 @@ let card = 0;
 /** Zoé parie sur une carte de Tom, qui répond. */
 const bet = (state: GameState, willKnow: boolean | null, isCorrect: boolean) => {
   Object.assign(state, { phase: 'question', activePlayerIndex: 0, readerId: 'lea', currentQuestion: { ...testQuestion, id: `c${card += 1}` } });
-  if (willKnow !== null) placePrediction(state, 'zoe', willKnow);
+  if (willKnow !== null) placePrediction(state, 'zoe', willKnow, NOW);
   resolveAnswer(state, state.settings, testBoard, isCorrect ? testQuestion.correctAnswerIndex : -1);
 };
 
@@ -95,7 +97,7 @@ test('« Autre carte » change la question, même catégorie et même niveau, av
     const question = QUESTIONS_DATABASE.find(item => (item.format ?? 'mcq') === format && item.difficulty === 'adulte')!;
     const state = table({ questionsPool: QUESTIONS_DATABASE, usedQuestionIds: [question.id], currentQuestion: question, questionStartTime: 1000 });
     Object.assign(state.players[0], { difficulty: 'adulte', bonuses: { other_card: 1 } });
-    placePrediction(state, 'zoe', true);
+    placePrediction(state, 'zoe', true, NOW);
     state.pendingAnswer = { questionId: question.id, optionIndex: 1 };
     assert.equal(useOtherCardBonus(state, 5000), true, format);
     assert.notEqual(state.currentQuestion?.id, question.id);

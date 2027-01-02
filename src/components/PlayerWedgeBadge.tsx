@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { CategoryId } from '../types';
 import { CATEGORIES } from '../data/categories';
-import { withAlpha } from '../utils/motion';
+import { readableInk, withAlpha } from '../utils/motion';
+import { CATEGORY_ICONS } from './categoryIcons';
+import { PawnStyleContext } from './pawnStyle';
 
 interface PlayerWedgeBadgeProps {
   wedges: CategoryId[];
@@ -14,6 +16,33 @@ interface PlayerWedgeBadgeProps {
    */
   categories?: CategoryId[];
 }
+
+/**
+ * Les emblèmes en clair, rangés par trois : pleins et cerclés d'or une fois gagnés, éteints
+ * sinon. Le pion les montre aussi, mais trop petits sur un téléphone pour dire lequel manque.
+ */
+const EmblemGrid: React.FC<{ categories: CategoryId[]; wedges: CategoryId[]; size: number }> = ({ categories, wedges, size }) => {
+  const columns = Math.min(3, categories.length);
+  const rows = Math.ceil(categories.length / columns);
+  // Aussi large que le camembert qu'il remplace dès qu'il est grand : il rognait les prénoms.
+  const cell = Math.min(size / 2, Math.max(14, size / 2.55));
+  return (
+    <svg width={columns * cell} height={rows * cell} viewBox={`0 0 ${columns * 24} ${rows * 24}`} className="shrink-0">
+      {categories.map((category, index) => {
+        const Icon = CATEGORY_ICONS[category];
+        const isOwned = wedges.includes(category);
+        return (
+          <g key={category} transform={`translate(${(index % columns) * 24 + 12} ${Math.floor(index / columns) * 24 + 12})`}>
+            <circle r="10.6" fill={isOwned ? CATEGORIES[category].color : '#1B2540'} stroke={isOwned ? '#FDE68A' : '#4B5B7C'} strokeWidth="1.8" />
+            <g transform="translate(-7 -7)">
+              <Icon size={14} color={isOwned ? readableInk(CATEGORIES[category].color) : '#8494B3'} strokeWidth={2.5} />
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
 
 export const PlayerWedgeBadge: React.FC<PlayerWedgeBadgeProps> = ({ 
   wedges, 
@@ -29,6 +58,10 @@ export const PlayerWedgeBadge: React.FC<PlayerWedgeBadgeProps> = ({
     'art',
     'sports'
   ];
+
+  const { style } = useContext(PawnStyleContext);
+  // Sans plateau, le badge ne parle que de l'emblème qu'on vient de gagner.
+  if (style === 'question') return <EmblemGrid categories={categories ?? wedges} wedges={wedges} size={categories ? size * 0.85 : size * 2} />;
 
   const center = size / 2;
   const radius = (size / 2) - 2;
@@ -88,7 +121,7 @@ export const PlayerWedgeBadge: React.FC<PlayerWedgeBadgeProps> = ({
 
       {showLabels && (
         <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-          {wedges.length}/{categoryKeys.length} Camemberts
+          {wedges.length}/{categoryKeys.length} emblèmes
         </span>
       )}
     </div>

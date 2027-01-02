@@ -61,6 +61,9 @@ répond, et le plateau était trop petit.
 - **La carte revient sur les téléphones si personne ne peut la donner**
   (`isQuestionOffPhones`) : tablette éteinte et aucun lecteur. Le serveur dit si la
   tablette est là (`isTableScreenOnline`).
+- **Les quatre réponses sont écrites sur les touches** de celui qui répond, depuis le
+  1er janvier 2027 : quatre lettres obligeaient à relire la tablette pour chacune.
+  L'énoncé, lui, n'y est toujours pas.
 - **Le plateau a deux tailles.** Il prend toute la hauteur tant qu'on y joue et ne se
   resserre que le temps d'une carte. Une taille unique le condamnait à celle du pire
   moment. Le bandeau du haut a disparu : code, pause et menu sont au bas de la colonne.

@@ -8,6 +8,7 @@ import {
   awardSurpriseBonus,
   bonusCount,
   fiftyFiftyCount,
+  hidePendingPrize,
   jokerBlock,
   jokerCanEarnWedge,
   useBonus,
@@ -340,4 +341,26 @@ test('chaque bonus a son habillage : ni emoji manquant, ni couleur en double', (
   }
   const couleurs = new Set(BONUS_ROSTER.map(type => BONUS_LOOK[type].color));
   assert.equal(couleurs.size, BONUS_ROSTER.length, 'deux bonus partagent une couleur');
+});
+
+test('le lot d’une roue ne se voit ni ne se joue avant qu’elle soit refermée', () => {
+  const state = createGameState();
+  state.settings.enableBonuses = true;
+  state.phase = 'question';
+  state.questionStartTime = null;
+  awardSurpriseBonus(state, rollFiftyFifty);
+
+  assert.equal(fiftyFiftyCount(hidePendingPrize(state).players[0]), 0);
+  assert.equal(useBonus(state, 'fifty_fifty'), false);
+  state.questionStartTime = 1;
+  assert.equal(hidePendingPrize(state), state);
+  assert.equal(useBonus(state, 'fifty_fifty'), true);
+
+  // La roue des pronostics, avant le dé, cache le sien tant qu'elle est ouverte.
+  state.phase = 'rolling';
+  state.players[0].bonuses = { big_leap: 2 };
+  state.predictionWheel = { slot: 1, startedAt: 1, awarded: 'big_leap' };
+  assert.equal(bonusCount(hidePendingPrize(state).players[0], 'big_leap'), 1);
+  state.predictionWheel = null;
+  assert.equal(bonusCount(hidePendingPrize(state).players[0], 'big_leap'), 2);
 });

@@ -127,6 +127,9 @@ export interface BoardConfig {
   layout?: 'radial' | 'grid';
 }
 
+/** L'objet que chacun remplit : le « ? » d'or, ou le camembert d'origine. */
+export type PawnStyle = 'question' | 'camembert';
+
 export interface GameSettings {
   roomCode: string;
   boardType: BoardType;
@@ -148,6 +151,8 @@ export interface GameSettings {
   enableLiveCamera?: boolean; // Live camera & mic spotlight during question turn
   /** Variante facultative : les cases Surprise donnent des bonus à conserver. */
   enableBonuses?: boolean;
+  /** Le pion de toute la table, choisi par l'organisateur. */
+  pawnStyle?: PawnStyle;
 }
 
 export interface ActiveQuestionBonus {
@@ -267,9 +272,10 @@ export interface GameState {
   } | null;
   /**
    * La réponse touchée, pas encore validée : c'est elle qui compte si le temps s'écoule.
-   * Ne quitte jamais le serveur. Elle nomme sa carte, donc ne déborde pas sur la suivante.
+   * Seul le joueur qui l'a touchée la reçoit, pour la retrouver s'il recharge sa page
+   * (`gameStateView.ts`). `isFromPlayer` : touchée par lui, et non notée par le lecteur. Elle nomme sa carte, donc ne déborde pas sur la suivante.
    */
-  pendingAnswer?: { questionId: string; optionIndex: number } | null;
+  pendingAnswer?: { questionId: string; optionIndex: number; isFromPlayer?: boolean } | null;
   /**
    * Les pronostics de ceux qui regardent (`predictions.ts`). `willKnow` manque dans la vue
    * des autres tant que la réponse n'est pas donnée.

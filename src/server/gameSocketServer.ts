@@ -1629,9 +1629,16 @@ export function attachGameSocketServer(
       });
       // Trop tard, un choix ne remplace plus celui qui était là à l'échéance.
       if ('reason' in verdict || verdict.late) return;
+      // Le lecteur peut noter une réponse dite à voix haute, mais ni remplacer ni effacer
+      // celle que le joueur a touchée lui-même : elle reste affichée chez lui, et compterait
+      // « raté » à la fin du temps sans que personne comprenne.
+      const isFromPlayer = isPlayerAllowedToAct(room, socket.id);
+      const questionId = room.gameState.currentQuestion.id;
+      const pending = room.gameState.pendingAnswer;
+      if (!isFromPlayer && pending?.questionId === questionId && pending.isFromPlayer !== false) return;
       room.gameState.pendingAnswer = data.optionIndex === -1
         ? null
-        : { questionId: room.gameState.currentQuestion.id, optionIndex: data.optionIndex };
+        : { questionId, optionIndex: data.optionIndex, isFromPlayer };
     });
 
     on('submit-answer', (data: { roomCode: string; optionIndex: number; questionId?: unknown }) => {
@@ -1681,7 +1688,7 @@ export function attachGameSocketServer(
       // ou un client bricolé, la noyer.
       const now = Date.now();
       if (now - lastPredictionAt < PREDICTION_MIN_INTERVAL_MS) return;
-      if (!placePrediction(room.gameState, socket.id, data.willKnow)) return;
+      if (!placePrediction(room.gameState, socket.id, data.willKnow, now)) return;
       lastPredictionAt = now;
       emitGameState(room);
     });
@@ -1707,8 +1714,9 @@ export function attachGameSocketServer(
       if (!room || room.gameState.phase === 'game_over') return;
       if (isPaused(room)) return;
 
-      // Guardrail: next-turn CAN ONLY BE EXECUTED when phase is evaluating or question
-      if (room.gameState.phase !== 'evaluating' && room.gameState.phase !== 'question') {
+      // Seulement après le verdict : en pleine question, le tour passait sans réponse et les
+      // paris étaient perdus. Un joueur absent a son propre chemin (`absentPlayers.ts`).
+      if (room.gameState.phase !== 'evaluating') {
         console.warn(`[NextTurn Rejected] Cannot trigger next-turn from phase "${room.gameState.phase}"`);
         return;
       }

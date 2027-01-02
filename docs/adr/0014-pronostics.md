@@ -15,7 +15,10 @@ Pendant une carte, les téléphones des autres joueurs n'affichaient que « Zoé
   À deux joueurs avec lecteur, il n'y a donc pas de pronostic.
 - **Secret jusqu'à la réponse.** Les écrans montrent *qui* a parié, le serveur ne leur
   envoie pas *quoi* : le pari de la table souffle, ou décourage.
-- **Rien n'attend un pari.** Il se change jusqu'à la réponse, et n'en pas poser est normal.
+- **Rien n'attend un pari**, et n'en pas poser est normal.
+- **On parie une fois, pendant la lecture.** Révisé le 1er janvier 2027 : le pari se changeait
+  jusqu'au verdict, et on pariait après avoir entendu la réponse. Il ferme désormais au départ
+  du chrono ; sans temps de lecture, vingt secondes après le tirage.
 
 - **Une mention à la fin** pour qui a le plus souvent vu juste (`predictionTally`), pas des
   points. Un verdict corrigé corrige aussi ce bilan.

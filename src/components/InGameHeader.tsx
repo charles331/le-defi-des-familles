@@ -129,7 +129,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
         <nav aria-label="Commandes de la partie" className="relative flex shrink-0 items-center gap-2">
           <button
             onClick={handleCopyInviteLink}
-            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-1.5 font-mono text-[15px] font-bold text-amber-300"
+            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-1 font-mono text-[14px] tracking-tight font-bold text-amber-300"
             title="Copier le lien d'invitation avec le code"
           >
             <span className="truncate">{gameState.roomCode}</span>
@@ -365,7 +365,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                         <div>
                           <div className="font-bold text-xs">{p.name} {p.isHost && '👑'}</div>
                           <div className="text-xs text-slate-400">
-                            Difficulté : {p.difficulty} | Camemberts : {p.wedges.length}/{gameState.settings.wedgesToWin}
+                            Difficulté : {p.difficulty} | Emblèmes : {Math.min(p.wedges.length, gameState.settings.wedgesToWin)}/{gameState.settings.wedgesToWin}
                             {!p.isConnected && ' · déconnecté'}
                           </div>
                         </div>
@@ -381,7 +381,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                           <button
                             onClick={() => setSeatToHandBack({ id: p.id, name: p.name, wedges: p.wedges.length })}
                             className="min-h-11 rounded-lg border border-amber-500/40 bg-amber-950/60 px-2.5 py-1 text-xs font-bold text-amber-200 hover:bg-amber-900"
-                            title={`Rendre cette place — et ses camemberts — à ${p.name}, de retour sous un autre nom`}
+                            title={`Rendre cette place — et ses emblèmes — à ${p.name}, de retour sous un autre nom`}
                           >
                             Rendre sa place
                           </button>
@@ -419,7 +419,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               <p className="px-1 text-xs leading-snug text-slate-400">
                 Un joueur peut rejoindre la partie en cours avec ce lien, une fois
                 que vous l’avez accepté : il démarre au centre du plateau, sans
-                camembert, et joue au tour suivant.
+                emblème, et joue au tour suivant.
               </p>
               <button
                 onClick={() => setShowPlayersDrawer(false)}
@@ -442,7 +442,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
             <p className="text-sm leading-relaxed text-slate-300">
               Si {seatToHandBack.name} a perdu le réseau et joue maintenant sous un autre
               nom, choisissez ici son nouvel appareil : il reprend cette place avec
-              {seatToHandBack.wedges === 1 ? ' son camembert' : ` ses ${seatToHandBack.wedges} camemberts`},{' '}
+              {seatToHandBack.wedges === 1 ? ' son emblème' : ` ses ${seatToHandBack.wedges} emblèmes`},{' '}
               son pion et son score. Sa nouvelle place, repartie de
               zéro, disparaît de la table.
             </p>
@@ -475,7 +475,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                         )}
                       </div>
                       <div className="text-xs text-slate-400">
-                        Difficulté : {candidate.difficulty} | Camemberts : {candidate.wedges.length}/{gameState.settings.wedgesToWin}
+                        Difficulté : {candidate.difficulty} | Emblèmes : {Math.min(candidate.wedges.length, gameState.settings.wedgesToWin)}/{gameState.settings.wedgesToWin}
                       </div>
                     </div>
                   </button>
@@ -500,7 +500,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
           <div className="my-auto w-full max-w-md space-y-5 rounded-3xl border border-red-500/40 bg-slate-900 p-6 text-white shadow-2xl">
             <h3 className="text-lg font-black">Retirer {playerToRemove.name} ?</h3>
             <p className="text-sm leading-relaxed text-slate-300">
-              Son pion et ses camemberts disparaissent du plateau, et le tour de table
+              Son pion et ses emblèmes disparaissent du plateau, et le tour de table
               se referme sur les joueurs restants. Si c’est actuellement son tour, la
               main passe au joueur suivant.
             </p>
@@ -543,9 +543,9 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               </p>
               <p>2. 🎲 <strong>Lancez le dé</strong> à votre tour pour avancer sur le plateau.</p>
               <p>3. ❓ <strong>Répondez à la question</strong> de la case où vous atterrissez. Chaque joueur a une difficulté adaptée à son âge.</p>
-              <p>4. 🍰 <strong>Gagnez des camemberts</strong> en répondant correctement sur une case Camembert.</p>
+              <p>4. ⭐ <strong>Gagnez des emblèmes</strong> en répondant correctement sur une case au bord doré.</p>
               <p>5. 🔄 <strong>Rejouez</strong> si vous répondez correctement.</p>
-              <p>6. 🏆 <strong>Victoire</strong> : rassemblez les camemberts requis et rejoignez le centre pour la question finale.</p>
+              <p>6. 🏆 <strong>Victoire</strong> : rassemblez les emblèmes requis et rejoignez le centre pour la question finale.</p>
             </div>
 
             <button

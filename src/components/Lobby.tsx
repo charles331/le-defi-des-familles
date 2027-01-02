@@ -482,7 +482,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     Personnaliser la partie
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    {BOARD_PRESETS[gameState.settings.boardType].name} · {gameState.settings.timerSeconds === 0 ? 'sans chrono' : `${gameState.settings.timerSeconds}s`} · {gameState.settings.wedgesToWin} camemberts{gameState.settings.enableBonuses ? ' · bonus activés' : ''}
+                    {BOARD_PRESETS[gameState.settings.boardType].name} · {gameState.settings.timerSeconds === 0 ? 'sans chrono' : `${gameState.settings.timerSeconds}s`} · {gameState.settings.wedgesToWin} emblèmes{gameState.settings.enableBonuses ? ' · bonus activés' : ''}
                   </p>
                 </div>
                 <ChevronDown className={`w-5 h-5 text-slate-500 transition-transform ${showAdvancedSettings ? 'rotate-180' : ''}`} />

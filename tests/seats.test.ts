@@ -36,8 +36,8 @@ test('un prénom revient malgré la casse, les accents et les espaces', () => {
 
 test('le bandeau n\'annonce des camemberts que s\'il y en a', () => {
   assert.equal(describeRecoveredSeat('Christelle', 0), 'Christelle a retrouvé sa place.');
-  assert.equal(describeRecoveredSeat('Christelle', 1), 'Christelle a retrouvé sa place et son camembert.');
-  assert.equal(describeRecoveredSeat('Christelle', 4), 'Christelle a retrouvé sa place et ses 4 camemberts.');
+  assert.equal(describeRecoveredSeat('Christelle', 1), 'Christelle a retrouvé sa place et son emblème.');
+  assert.equal(describeRecoveredSeat('Christelle', 4), 'Christelle a retrouvé sa place et ses 4 emblèmes.');
 });
 
 test('le siège abandonné se reconnaît au prénom', () => {

@@ -13,11 +13,13 @@ import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
-import { jokerBlock } from './server/bonuses';
-import { canPredict, isOnlooker } from './server/predictions';
+import { jokerBlock, hidePendingPrize } from './server/bonuses';
+import { canPredict, predictionsCloseAt, isOnlooker } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
+import { PawnStyleContext } from './components/pawnStyle';
+import { DEFAULT_PAWN_STYLE } from './config/gameSettings';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
@@ -26,35 +28,27 @@ import { VerdictRevisionBar } from './components/VerdictRevisionBar';
 import { isQuestionOffPhones } from './server/tableScreen';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
 import { OfflineBanner } from './components/OfflineBanner';
+import { lazyScreen, preloadScreens } from './utils/lazyScreen';
 import { useWakeLock } from './utils/wakeLock';
 import { questionRevealDelayMs, usePrefersReducedMotion } from './utils/motion';
 
-const VictoryModal = React.lazy(() =>
-  import('./components/VictoryModal').then(module => ({ default: module.VictoryModal }))
-);
-const FirstPlayerDraw = React.lazy(() =>
-  import('./components/FirstPlayerDraw').then(module => ({ default: module.FirstPlayerDraw }))
-);
+const VictoryModal = lazyScreen(() => import('./components/VictoryModal').then(module => module.VictoryModal));
+const FirstPlayerDraw = lazyScreen(() => import('./components/FirstPlayerDraw').then(module => module.FirstPlayerDraw));
 const LiveCameraProvider = React.lazy(() =>
   import('./components/LiveCameraOverlay').then(module => ({ default: module.LiveCameraProvider }))
 );
-const GameCanvasBoard = React.lazy(() =>
-  import('./components/GameCanvasBoard').then(module => ({ default: module.GameCanvasBoard }))
-);
-const TableScreen = React.lazy(() =>
-  import('./components/TableScreen').then(module => ({ default: module.TableScreen }))
-);
-const PredictionWheel = React.lazy(() =>
-  import('./components/PredictionWheel').then(module => ({ default: module.PredictionWheel }))
-);
-const QuestionModal = React.lazy(() =>
-  import('./components/QuestionModal').then(module => ({ default: module.QuestionModal }))
-);
+const GameCanvasBoard = lazyScreen(() => import('./components/GameCanvasBoard').then(module => module.GameCanvasBoard));
+const TableScreen = lazyScreen(() => import('./components/TableScreen').then(module => module.TableScreen));
+const PredictionWheel = lazyScreen(() => import('./components/PredictionWheel').then(module => module.PredictionWheel));
+const QuestionModal = lazyScreen(() => import('./components/QuestionModal').then(module => module.QuestionModal));
 
 export default function App() {
   const reducedMotion = usePrefersReducedMotion();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
+  // Au salon, on a le temps : plus rien à télécharger quand la première carte s'ouvre.
+  const isInRoom = gameState !== null;
+  useEffect(() => { if (isInRoom) preloadScreens(); }, [isInRoom]);
   const [currentUserId, setCurrentUserId] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [emojiEvent, setEmojiEvent] = useState<EmojiReaction | null>(null);
@@ -589,10 +583,17 @@ export default function App() {
 
   const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
 
+  const shownState = hidePendingPrize(gameState);
+  const pawnStyle = {
+    style: gameState.settings.pawnStyle ?? DEFAULT_PAWN_STYLE,
+    target: gameState.settings.wedgesToWin || 6,
+  };
+
   // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
   // recouvrent, et aucune commande de jeu n'y est montée.
   if (isTableScreen) {
     return (
+      <PawnStyleContext.Provider value={pawnStyle}>
       <div className="isolate flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
         <TurnBackdrop player={activePlayer} />
         {seatRequestLayer}
@@ -629,6 +630,7 @@ export default function App() {
         </React.Suspense>
         <LiveChat emojiEvent={emojiEvent} isOverCard isSeenFromAfar />
       </div>
+      </PawnStyleContext.Provider>
     );
   }
 
@@ -643,12 +645,13 @@ export default function App() {
   const readAloud = isCardReadAloud(gameState.settings);
 
   const gameContent = (
+    <PawnStyleContext.Provider value={pawnStyle}>
     <div className="isolate min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
       <TurnBackdrop player={activePlayer} />
       {seatRequestLayer}
       {/* Top Header Controls */}
       <InGameHeader
-        gameState={gameState}
+        gameState={shownState}
         onLeaveGame={handleLeaveGame}
         onTogglePause={handleTogglePause}
         isHost={isHostPlayer}
@@ -671,7 +674,7 @@ export default function App() {
             }
           >
             <GameCanvasBoard
-              gameState={gameState}
+              gameState={shownState}
               currentUserId={currentUserId}
               onRollDice={handleRollDice}
               onSelectTile={handleSelectTile}
@@ -697,7 +700,9 @@ export default function App() {
             // « Autre carte » change la question en cours de route : tout repart à neuf.
             key={gameState.currentQuestion.id}
             question={gameState.currentQuestion}
-            activePlayer={activePlayer}
+            activePlayer={shownState.players[gameState.activePlayerIndex] ?? activePlayer}
+            initialChoice={gameState.pendingAnswer?.optionIndex ?? null}
+            pausedAt={gameState.pausedAt ?? null}
             timerSeconds={gameState.settings.timerSeconds}
             questionStartTime={gameState.questionStartTime}
             lastAnswerResult={gameState.lastAnswerResult}
@@ -714,6 +719,7 @@ export default function App() {
             onSubmitAnswer={handleSubmitAnswer}
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
+            predictionsCloseAt={predictionsCloseAt(gameState)}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
             onFinishReading={handleFinishReading}
             onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
@@ -754,6 +760,7 @@ export default function App() {
             onSubmitAnswer={handleSubmitAnswer}
             onSelectAnswer={handleSelectAnswer}
             predictions={gameState.predictions}
+            predictionsCloseAt={predictionsCloseAt(gameState)}
             onPredict={canPredict(gameState, currentUserId) ? handlePredict : undefined}
             onFinishReading={handleFinishReading}
             onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
@@ -813,6 +820,7 @@ export default function App() {
         isOverCard={gameState.phase === 'evaluating' || (gameState.phase === 'question' && isOnlooker(gameState, currentUserId))}
       />
     </div>
+    </PawnStyleContext.Provider>
   );
 
   // Camera/WebRTC code is a sizeable optional feature. The normal game never

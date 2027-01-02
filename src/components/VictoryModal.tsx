@@ -55,8 +55,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   const predictors = bestPredictors(gameState.players);
 
-  // Sort players by score / wedges count
+  // La victoire se joue au centre, pas aux points : un autre joueur peut avoir autant
+  // d'emblèmes et un meilleur score, et recevait la médaille d'or à sa place.
   const sortedPlayers = [...gameState.players].sort((a, b) => {
+    if ((a.id === winner?.id) !== (b.id === winner?.id)) return a.id === winner?.id ? -1 : 1;
     if (b.wedges.length !== a.wedges.length) {
       return b.wedges.length - a.wedges.length;
     }
@@ -86,7 +88,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
           <h2 className="text-3xl font-black text-white">{winner.name} a gagné ! 🎉</h2>
           <p className="text-xs text-slate-400 mt-1">
-            Félicitations ! {wedgesToWin === 1 ? 'Le camembert récolté' : `Les ${wedgesToWin} camemberts récoltés`} et l&apos;épreuve centrale réussie.
+            Félicitations ! {wedgesToWin === 1 ? 'L’emblème récolté' : `Les ${wedgesToWin} emblèmes récoltés`} et l&apos;épreuve centrale réussie.
           </p>
         </div>
 
@@ -120,14 +122,15 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                     rank === 0 ? 'bg-amber-500/10 border-amber-500 text-amber-300 font-bold' : 'bg-slate-900 border-slate-800 text-slate-300'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-lg">{medals[rank] || '🏅'}</span>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="text-lg">{medals[rank] || `${rank + 1}.`}</span>
                     <span className="text-xl">{pAvatar.emoji}</span>
-                    <span className="text-sm font-bold">{p.name}</span>
+                    <span className="min-w-0 break-words text-left text-sm font-bold">{p.name}</span>
                   </div>
 
-                  <div className="text-xs font-mono font-semibold">
-                    {p.wedges.length}/{wedgesToWin} {wedgesToWin === 1 ? 'camembert' : 'camemberts'} ({p.score} pts)
+                  <div className="shrink-0 whitespace-nowrap pl-2 text-right text-xs font-semibold leading-snug">
+                    <div>{Math.min(p.wedges.length, wedgesToWin)}/{wedgesToWin} {wedgesToWin === 1 ? 'emblème' : 'emblèmes'}</div>
+                    <div className="opacity-80">{p.score} pts</div>
                   </div>
                 </div>
               );

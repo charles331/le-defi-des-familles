@@ -288,7 +288,7 @@ function generateSnakeBoard(CATEGORIES_LIST: CategoryId[]): BoardTile[] {
         id: id,
         type: isHub ? 'hub' : isCamembert ? 'camembert' : 'category',
         categoryId: catId,
-        label: isHub ? 'VICTOIRE' : isCamembert ? 'CAMEMBERT' : catId.toUpperCase(),
+        label: isHub ? 'VICTOIRE' : isCamembert ? 'EMBLÈME' : catId.toUpperCase(),
         x,
         y,
         nextTileIds: id < lastId ? [id + 1] : [0],
@@ -317,7 +317,7 @@ export const BOARD_PRESETS: Record<BoardType, BoardConfig> = {
   wheel: {
     id: 'wheel',
     name: 'Roue Classique 6 Branches',
-    description: 'Le plateau de jeu emblématique avec un centre, 6 branches et 6 cases camemberts.',
+    description: 'Le plateau de jeu emblématique avec un centre, 6 branches et 6 cases à emblème.',
     suggestedDuration: '45-60 min',
     layout: 'radial',
     tiles: generateWheelBoard(DEFAULT_BOARD_CATEGORIES)

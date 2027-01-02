@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
-import { BoardType, CategoryId, GameSettings } from '../types';
-import { CATEGORIES } from '../data/categories';
+import { BoardType, CategoryId, GameSettings, PawnStyle } from '../types';
+import { CATEGORIES, DEFAULT_6_CATEGORIES } from '../data/categories';
+import { DEFAULT_PAWN_STYLE } from '../config/gameSettings';
+import { PawnStyleContext } from './pawnStyle';
+import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { QuestionPawn } from './QuestionPawn';
 import { BOARD_CATEGORY_COUNT, BOARD_PRESETS } from '../data/boards';
 import { isCardReadAloud } from '../server/turnRoles';
 import { activeThemeKeys } from '../server/questionSelection';
@@ -19,6 +23,12 @@ interface BoardCustomizerProps {
   onUpdateSettings: (newSettings: Partial<GameSettings>) => void;
   customPacks?: { name: string; questions?: any[]; questionCount?: number }[];
 }
+
+const PAWN_CHOICES: { style: PawnStyle; name: string }[] = [
+  { style: 'question', name: 'Question d’or' },
+  { style: 'camembert', name: 'Camembert' },
+];
+const PREVIEW_WEDGES: CategoryId[] = ['histoire', 'cinema', 'sciences'];
 
 export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
   settings,
@@ -256,7 +266,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
           <div className="flex items-center gap-2 mb-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
             <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Nombre de Camemberts pour Gagner
+              Nombre d’emblèmes pour gagner
             </span>
           </div>
           <div className="flex gap-2">
@@ -275,10 +285,55 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                 }`}
               >
-                {num} Camemberts
+                {num} emblèmes
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Le pion de toute la table */}
+      <div>
+        <div className="mb-2 flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-amber-500" />
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Pion de la partie
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {PAWN_CHOICES.map(({ style, name }) => {
+            const isSelected = (settings.pawnStyle ?? DEFAULT_PAWN_STYLE) === style;
+            return (
+              <button
+                key={style}
+                type="button"
+                disabled={!isHost}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  soundManager.playClick();
+                  onUpdateSettings({ pawnStyle: style });
+                }}
+                className={`flex min-h-12 flex-col items-center gap-1.5 rounded-xl border-2 p-2 text-sm font-bold transition-all ${
+                  isSelected
+                    ? 'border-amber-500 bg-amber-500 text-slate-950'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                <span className="flex h-28 w-full items-center justify-center rounded-lg bg-slate-950">
+                  {style === 'question' ? (
+                    <span className="relative h-28 w-28">
+                      <QuestionPawn color="#EF4444" avatarId="lion" wedges={PREVIEW_WEDGES} categories={DEFAULT_6_CATEGORIES} />
+                    </span>
+                  ) : (
+                    <PawnStyleContext.Provider value={{ style, target: 6 }}>
+                      <PlayerWedgeBadge wedges={PREVIEW_WEDGES} size={76} categories={DEFAULT_6_CATEGORIES} />
+                    </PawnStyleContext.Provider>
+                  )}
+                </span>
+                {name}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -291,7 +346,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
           <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             {settings.enableBonuses ? (
               <span className="font-semibold text-pink-700 dark:text-pink-300">
-                Les cases Surprise sont des boîtes mystère : elles offrent au hasard un 50/50 (éliminer deux mauvaises réponses), un Joker camembert (une bonne réponse rapporte un camembert, même hors case camembert), un Grand saut (avancer du double du dé) ou une Autre carte (changer de question). Et cinq pronostics justes d’affilée font gagner un tour de roue. Chaque joueur conserve ses bonus et les utilise quand il veut.
+                Les cases Surprise sont des boîtes mystère : elles offrent au hasard un 50/50 (éliminer deux mauvaises réponses), un Joker emblème (une bonne réponse rapporte un emblème, même hors des cases dorées), un Grand saut (avancer du double du dé) ou une Autre carte (changer de question). Et cinq pronostics justes d’affilée font gagner un tour de roue. Chaque joueur conserve ses bonus et les utilise quand il veut.
               </span>
             ) : (
               <span>
@@ -416,7 +471,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
           L&apos;IA génère un pack de {DEFAULT_GENERATED_PACK_COUNT} questions sur mesure par thème (jusqu&apos;à 3 thèmes par salon), soumis aux mêmes règles éditoriales que la banque officielle.
         </p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Les thèmes activés sortent <strong>environ une carte sur trois, au rythme du hasard</strong> — jamais plus d&apos;une sur deux, et toujours assez tôt dans la partie — et seulement quand la carte correspond au camembert de la case et au niveau du joueur. Le reste du temps, la banque officielle garde la main. Vous pouvez activer plusieurs thèmes à la fois : ils se partagent cette part.
+          Les thèmes activés sortent <strong>environ une carte sur trois, au rythme du hasard</strong> — jamais plus d&apos;une sur deux, et toujours assez tôt dans la partie — et seulement quand la carte correspond à la catégorie de la case et au niveau du joueur. Le reste du temps, la banque officielle garde la main. Vous pouvez activer plusieurs thèmes à la fois : ils se partagent cette part.
         </p>
 
         {/* List of Created Custom Theme Packs & Selection */}

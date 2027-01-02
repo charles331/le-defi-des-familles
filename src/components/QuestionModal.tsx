@@ -53,6 +53,8 @@ interface QuestionModalProps {
   /** Les pronostics visibles d'ici, et de quoi en poser un quand on regarde. */
   predictions?: GameState['predictions'];
   onPredict?: (willKnow: boolean) => void;
+  /** Fermeture des paris, à l'heure de cet appareil ; `null` tant que la carte attend. */
+  predictionsCloseAt?: number | null;
   /** « J'ai fini de lire » : lance le chrono. */
   onFinishReading?: () => void;
   /** Fourni à ceux qui regardent : la carte couvre le bouton de réactions du plateau. */
@@ -73,6 +75,9 @@ interface QuestionModalProps {
   surpriseSpinThisTurn?: boolean;
   /** La roue du tour, décidée par le serveur : quartier d'arrivée et instant du lancer. */
   surpriseWheel?: { slot: number; startedAt: number | null } | null;
+  /** La réponse déjà touchée, rendue par le serveur à qui recharge sa page. */
+  initialChoice?: number | null;
+  pausedAt?: number | null;
   activeQuestionBonus?: ActiveQuestionBonus | null;
 }
 
@@ -96,6 +101,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   onSelectAnswer,
   predictions,
   onPredict,
+  predictionsCloseAt = null,
   onFinishReading,
   onReact,
   onUseBonus,
@@ -108,9 +114,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   bonusAwardedThisTurn = null,
   surpriseSpinThisTurn = false,
   surpriseWheel = null,
+  initialChoice = null,
+  pausedAt = null,
   activeQuestionBonus = null,
 }) => {
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(initialChoice);
   const [localReaderReady, setLocalReaderReady] = useState(false);
   // The reader's solution is shown only while the button is held down. Phones
   // get put flat on the table between two questions, and a permanently
@@ -186,7 +194,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const isCardMasked = !lastAnswerResult && !isIReader && Boolean(
     isCardOnTable || (isReaderMode && isIActivePlayer && readerId !== null),
   );
-  // Quatre grandes touches, et rien à lire : les yeux restent sur la table.
+  // Les réponses en grandes touches ; l'énoncé, lui, reste sur la table.
   const showsAnswerPad = isCardMasked && isCardOnTable && !isOpenFormat;
   const questionPlace = isTableScreenOffline
     ? `${readerPlayer.name} lit la question à voix haute.`
@@ -227,7 +235,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const effectiveTimerSeconds = resolveQuestionTimerSeconds(timerSeconds);
 
   // Le temps de la lecture, le chrono est posé mais ne court pas encore.
-  const readingSeconds = useReadingSeconds(isAnswered ? null : questionStartTime);
+  const readingSeconds = useReadingSeconds(isAnswered ? null : questionStartTime, isPaused ? pausedAt : null);
   const showsReadingDone = isIReader && !isAnswered && readingSeconds > 0 && selectedIdx === null;
 
   const [timeLeft, setTimeLeft] = useState<number>(() => {
@@ -587,6 +595,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               answererName={activePlayer.name}
               myBet={predictions?.bets.find(bet => bet.playerId === currentUserId)?.willKnow ?? null}
               onPredict={onPredict}
+              closesAt={predictionsCloseAt}
+              isReadAloud={isReaderMode}
               streak={bonusesEnabled ? allPlayers.find(player => player.id === currentUserId)?.predictionStreak ?? 0 : undefined}
             />
           )}
@@ -596,7 +606,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {activeQuestionBonus && !isAnswered && (
             <div className="rounded-xl border border-pink-300/70 bg-pink-50/70 p-2 text-center text-[11px] font-black text-pink-900 dark:border-pink-800 dark:bg-pink-950/30 dark:text-pink-200">
               {activeQuestionBonus.type === 'camembert_joker'
-                ? '🧀 Joker armé : une bonne réponse rapporte un camembert !'
+                ? '🏅 Joker armé : une bonne réponse rapporte un emblème !'
                 : activeQuestionBonus.type === 'other_card'
                 ? '🔄 Autre carte : voici une nouvelle question.'
                 : '🎯 50/50 utilisé : deux mauvaises réponses ont été éliminées.'}
@@ -753,7 +763,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               carte. Seule la BONNE réponse reste cachée derrière le maintien de
               « Révéler ». Masquée uniquement pour les cartes ouvertes. */}
           {showsAnswerPad && isIActivePlayer && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className={`grid gap-2.5 ${isMcqFormat ? 'grid-cols-1' : 'grid-cols-2'}`}>
               {question.options.map((option, idx) => {
                 const isEliminated = hiddenOptionIndexes.includes(idx);
                 const isSelected = selectedIdx === idx;
@@ -763,10 +773,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                     type="button"
                     disabled={isEliminated}
                     aria-pressed={isSelected}
-                    aria-label={isEliminated ? `Réponse ${LETTERS[idx]} éliminée` : isMcqFormat ? `Réponse ${LETTERS[idx]}` : option}
+                    aria-label={isEliminated ? `Réponse ${LETTERS[idx]} éliminée` : isMcqFormat ? `Réponse ${LETTERS[idx]} : ${option}` : option}
                     onClick={() => handleOptionClick(idx)}
-                    className={`flex h-[clamp(5.5rem,19dvh,10rem)] items-center justify-center rounded-3xl border-4 font-black transition-colors active:scale-[0.97] ${
-                      isMcqFormat ? 'text-6xl' : 'text-3xl'
+                    className={`flex items-center rounded-3xl border-4 font-black transition-colors active:scale-[0.97] ${
+                      isMcqFormat ? 'min-h-[clamp(4rem,11dvh,6rem)] gap-3 px-3 py-1.5 text-left text-lg leading-tight' : 'h-[clamp(5.5rem,19dvh,10rem)] justify-center text-3xl'
                     } ${
                       isEliminated
                         ? 'border-dashed border-slate-300 text-slate-300 line-through dark:border-slate-800 dark:text-slate-700'
@@ -775,7 +785,12 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                           : 'border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
                     }`}
                   >
-                    {isMcqFormat ? LETTERS[idx] : option}
+                    {isMcqFormat ? (
+                      <>
+                        <span className="w-9 shrink-0 text-center text-4xl">{LETTERS[idx]}</span>
+                        <span className="min-w-0 flex-1 break-words">{typeset(option)}</span>
+                      </>
+                    ) : option}
                   </button>
                 );
               })}
@@ -870,7 +885,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Sparkles className="h-4 w-4 shrink-0" />
                     <span className="min-w-0">
-                      CAMEMBERT GAGNÉ EN {CATEGORIES[lastAnswerResult.earnedWedge].name.toUpperCase()} ! 🎉
+                      EMBLÈME GAGNÉ EN {CATEGORIES[lastAnswerResult.earnedWedge].name.toUpperCase()} ! 🎉
                     </span>
                   </span>
                   <PlayerWedgeBadge wedges={[lastAnswerResult.earnedWedge]} size={30} />
@@ -941,7 +956,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               >
                 <span>
                   {lastAnswerResult?.earnedWedge
-                    ? 'Camembert gagné ! Joueur suivant ➡️'
+                    ? 'Emblème gagné ! Joueur suivant ➡️'
                     : lastAnswerResult?.isCorrect
                       ? 'Super ! Relancer le dé 🎲'
                       : 'Passer au Joueur Suivant ➡️'}
@@ -1134,10 +1149,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   onClick={() => { soundManager.playClick(); onUseBonus('camembert_joker'); setBonusPickerOpen(false); }}
                   className="tap-target flex w-full items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-left hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40"
                 >
-                  <span className="text-2xl">🧀</span>
+                  <span className="text-2xl">🏅</span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-black text-amber-900 dark:text-amber-100">Joker camembert × {jokerCount}</span>
-                    <span className="block text-[11px] font-semibold text-amber-700 dark:text-amber-300">Une bonne réponse rapporte un camembert, où que tu sois</span>
+                    <span className="block text-sm font-black text-amber-900 dark:text-amber-100">Joker emblème × {jokerCount}</span>
+                    <span className="block text-[11px] font-semibold text-amber-700 dark:text-amber-300">Une bonne réponse rapporte un emblème, où que vous soyez</span>
                   </span>
                 </button>
               )}
@@ -1146,17 +1161,17 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   le faire disparaître sans explication. */}
               {jokerCount > 0 && !jokerCanEarn && (
                 <div className="flex w-full items-center gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 p-3 text-left opacity-70 dark:border-slate-700 dark:bg-slate-800/60">
-                  <span className="text-2xl grayscale">🧀</span>
+                  <span className="text-2xl grayscale">🏅</span>
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-slate-700 dark:text-slate-200">
-                      Joker camembert × {jokerCount}
+                      Joker emblème × {jokerCount}
                     </span>
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {jokerBlocked === 'all_wedges'
-                        ? 'Vous avez déjà tous vos camemberts : il ne rapporterait rien.'
+                        ? 'Vous avez déjà tous vos emblèmes : il ne rapporterait rien.'
                         : jokerBlocked === 'wedge_tile'
-                        ? 'Cette case donne déjà un camembert. Gardez-le pour une autre.'
-                        : 'Vous avez déjà le camembert de cette catégorie. Il servira sur une autre case.'}
+                        ? 'Cette case donne déjà un emblème. Gardez-le pour une autre.'
+                        : 'Vous avez déjà l’emblème de cette catégorie. Il servira sur une autre case.'}
                     </span>
                   </span>
                 </div>

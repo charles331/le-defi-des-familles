@@ -27,7 +27,7 @@ export const SeatRequestBanner: React.FC<{
         const avatar = AVATARS.find(a => a.id === request.avatarId) || AVATARS[0];
         const wedges = request.wedgeCount === 0
           ? ''
-          : request.wedgeCount === 1 ? ' et son camembert' : ` et ses ${request.wedgeCount} camemberts`;
+          : request.wedgeCount === 1 ? ' et son emblème' : ` et ses ${request.wedgeCount} emblèmes`;
         return (
           <div
             key={request.id}
@@ -49,7 +49,7 @@ export const SeatRequestBanner: React.FC<{
                 <p className="text-[11px] leading-snug text-slate-400">
                   {request.kind === 'reclaim'
                     ? `Acceptez si c’est bien cette personne : sa place${wedges} lui sera rendue.`
-                    : 'Acceptez si vous connaissez cette personne : elle démarre au centre, sans camembert.'}
+                    : 'Acceptez si vous connaissez cette personne : elle démarre au centre, sans emblème.'}
                 </p>
               </div>
             </div>

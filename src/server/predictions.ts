@@ -1,7 +1,8 @@
 import { GameState, Player } from '../types';
+import { READING_TIME_MS, hasReadingTime } from './readingTime';
 import { cardReaderId, isCardReadAloud } from './turnRoles';
 
-/** Assez court pour qu'un changement d'avis immédiat ne soit pas perdu. */
+/** Un pari se renvoie à toute la table : un appareil ne la noie pas. */
 export const PREDICTION_MIN_INTERVAL_MS = 200;
 
 /** Tant de pronostics justes d'affilée valent un tour de roue, en mode bonus (ADR 0016). */
@@ -28,15 +29,27 @@ export function isOnlooker(state: OnlookerState, playerId: string): boolean {
     && !(isCardReadAloud(state.settings) && cardReaderId(state) === playerId);
 }
 
-/** Pose ou change un pronostic. Renvoie faux s'il n'est pas permis ou ne change rien. */
-export function placePrediction(state: GameState, playerId: string, willKnow: boolean): boolean {
+/**
+ * L'instant où les paris ferment : la fin de la lecture (ADR 0014). Au-delà, on a entendu le
+ * joueur hésiter, ou répondre. Une carte sans temps de lecture laisse le même délai après
+ * son tirage. `null` tant que la roue Surprise retient la carte.
+ */
+export function predictionsCloseAt(state: Parameters<typeof hasReadingTime>[0] & Pick<GameState, 'questionStartTime'>): number | null {
+  if (typeof state.questionStartTime !== 'number') return null;
+  return hasReadingTime(state) ? state.questionStartTime : state.questionStartTime + READING_TIME_MS;
+}
+
+/** Pose un pronostic, une fois pour toutes. Renvoie faux s'il n'est pas ou plus permis. */
+export function placePrediction(state: GameState, playerId: string, willKnow: boolean, now: number): boolean {
   if (!canPredict(state, playerId)) return false;
+  const closesAt = predictionsCloseAt(state);
+  if (closesAt !== null && now >= closesAt) return false;
   const questionId = state.currentQuestion!.id;
   const bets = state.predictions?.questionId === questionId ? state.predictions.bets : [];
-  if (bets.some(bet => bet.playerId === playerId && bet.willKnow === willKnow)) return false;
+  if (bets.some(bet => bet.playerId === playerId)) return false;
   state.predictions = {
     questionId,
-    bets: [...bets.filter(bet => bet.playerId !== playerId), { playerId, willKnow }],
+    bets: [...bets, { playerId, willKnow }],
   };
   return true;
 }

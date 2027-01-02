@@ -155,3 +155,12 @@ test('un départ pendant le tirage du premier joueur ne lance pas la partie', ()
   removePlayerFromGame(state, 'chloe');
   assert.equal(state.phase, 'first_player_roll');
 });
+
+test('un parieur qui devient lecteur perd son pari : il a la solution et tranche', () => {
+  const state = readAloudCard();
+  state.predictions = { questionId: state.currentQuestion!.id, bets: [{ playerId: 'chloe', willKnow: false }, { playerId: 'dan', willKnow: true }] };
+  dropConnection(state, 'bob', NOW);
+  assert.equal(handOverAbsentReader(state, NOW + READER_RECONNECT_GRACE_MS), true);
+  assert.equal(state.readerId, 'chloe');
+  assert.deepEqual(state.predictions.bets.map(bet => bet.playerId), ['dan']);
+});

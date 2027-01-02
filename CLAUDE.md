@@ -210,7 +210,14 @@ Points de vigilance connus :
   oublié — le dé restait posé au milieu du plateau puis sautait dans son coin au
   lancer suivant. Le client ne s'y fie plus : en phase `rolling`, il ignore la
   poussée et remet le dé dans son coin, quoi qu'ait envoyé le serveur.
-- Les bonus ne se dépensent pas tous au même endroit. 50/50 et Joker camembert
+- En mode tablette, on lance aussi en **retournant le téléphone** (`PourDie`, `phoneFlip`,
+  ADR 0017), après l'avoir touché une fois. Le capteur n'est écouté que quinze secondes après ce
+  toucher, et le dé du coin reste toujours là : ne jamais faire dépendre un tour d'un capteur ou
+  d'une autorisation. Aucun geste ne demande de garder un doigt posé en tournant le poignet. Le geste
+  s'explique à chaque joueur jusqu'à sa première réussite, puis plus jamais (`throwTips`) :
+  c'est la seule exception au dé sans texte, voulue par le propriétaire du projet. Safari
+  **et** Chrome demandent l'accord, et l'accord ne prouve rien : seule une mesure compte.
+- Les bonus ne se dépensent pas tous au même endroit. 50/50 et Joker emblème
   s'arment sur la carte (`useBonus`, phase `question`) ; le **Grand saut** se joue
   sur le plateau (`useLeapBonus`, phase `moving`, ADR 0008) et double le dé sans
   changer sa face. `bigLeapThisTurn` décrit *ce* déplacement, exactement comme
@@ -285,6 +292,8 @@ Points de vigilance connus :
   heure envoyée par le serveur passe par `toDeviceClock` avant d'être comparée à
   `Date.now()` ; et à la fin du temps, c'est le serveur qui tranche, avec la réponse
   touchée (`pendingAnswer`), pas le premier appareil arrivé.
+- Un écran chargé à la demande passe par `lazyScreen`, jamais par `React.lazy` : une page restée
+  ouverte pendant une mise en ligne réclame des fichiers disparus, et se recharge alors seule.
 - Un joueur qui revient change d'identifiant : tout nouveau champ de `GameState` qui en
   porte un s'ajoute à `transferSeatReferences` (`src/server/seats.ts`).
 - `questionStartTime` peut être **dans l'avenir** : on lit encore la carte (ADR 0015). Tout
@@ -297,6 +306,8 @@ Points de vigilance connus :
   refait l'écran que lorsque son chiffre change.
 - Les réactions sont offertes à ceux qui regardent (`isOnlooker`), jamais au lecteur ni à
   celui qui répond pendant la question : le lecteur a la solution.
+- On parie **une fois**, avant la fin de la lecture (`predictionsCloseAt`) : rouvrir les paris
+  ensuite, c'est laisser parier après la réponse.
 - Les pronostics (ADR 0014) sont secrets jusqu'au verdict : `visiblePredictions` retire
   `willKnow` de la vue des autres. Ils ne touchent jamais au score : ils ne rapportent
   qu'un tour de roue, et seulement en mode bonus.
@@ -304,8 +315,17 @@ Points de vigilance connus :
   catégorie, elle, encadre la carte. Ne jamais mettre la catégorie dans le fond — cinq
   teintes sont communes — ni poser un texte à même le fond : il lui faut un panneau. Un
   écran plein cadre qui le monte doit porter `isolate`.
-- Une case camembert se reconnaît à son **socle doré plein** et à son porte-camemberts :
-  un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
+- Les huit couleurs de catégorie se distinguent **deux à deux** : n'importe quelles six
+  tombent sur le même plateau. Deux oranges et deux bleus s'y confondaient, signalé en
+  partie ; `tests/categoryColors.test.ts` garde l'écart. Une case spéciale ne prend pas
+  la teinte d'une catégorie voisine.
+- Une case à emblème se reconnaît à son **socle doré plein** et à son étoile (ou à sa part de
+  camembert) : un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
+- Le pion est un « ? » d'or ou un camembert, au choix de l'organisateur (`pawnStyle`, ADR 0018).
+  Tout ce qui le dessine lit `PawnStyleContext` ; un avatar, une couleur ou une catégorie de
+  plus demande son calque, et une image modifiée change de dossier (`public/pion/<n>/`).
+- À l'écran on dit **« emblème »**, jamais « camembert », hors du choix du pion. Dans le code,
+  `camembert` et `wedge` restent : des parties sont sauvegardées avec.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la
   solution aux clients qui ne doivent pas la voir. Toute donnée sensible ajoutée à
   `GameState` doit y être filtrée.

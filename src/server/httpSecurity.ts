@@ -70,6 +70,9 @@ export const PERMISSIONS_POLICY = [
   'screen-wake-lock=(self)',
   // La même tablette passe en plein écran : la barre du navigateur mange le plateau.
   'fullscreen=(self)',
+  // Retourner le téléphone lance le dé ; la mesure reste sur l'appareil (ADR 0017).
+  'accelerometer=(self)',
+  'gyroscope=(self)',
   'geolocation=()',
   'payment=()',
   'usb=()',
@@ -77,8 +80,6 @@ export const PERMISSIONS_POLICY = [
   'hid=()',
   'midi=()',
   'display-capture=()',
-  'accelerometer=()',
-  'gyroscope=()',
   'magnetometer=()',
   'publickey-credentials-get=()',
   'browsing-topics=()',

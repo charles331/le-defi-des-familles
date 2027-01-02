@@ -1,18 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { CategoryId, Player } from '../types';
 import { AVATARS } from '../data/avatars';
 import { CATEGORIES } from '../data/categories';
 import { EASE_OUT_SOFT, EASE_SPRING, safeCssColor } from '../utils/motion';
 import { soundManager } from '../utils/sound';
+import { PawnStyleContext } from './pawnStyle';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { EMBLEM_SIZE, EMBLEM_SPOTS, QuestionPawn, emblemImage } from './QuestionPawn';
 
 export interface Celebration {
   id: string;
   player: Player;
-  /** Le camembert gagné : la fête prend tout l'écran. Sinon, elle reste sur le plateau. */
+  /** L'emblème gagné : la fête prend tout l'écran. Sinon, elle reste sur le plateau. */
   wedge: CategoryId | null;
-  /** La victoire : le camembert complet, et le plus grand feu d'artifice de la partie. */
+  /** La victoire : le pion complet, et le plus grand feu d'artifice de la partie. */
   isVictory?: boolean;
 }
 
@@ -66,7 +68,7 @@ function slicePath(index: number): string {
 
 /**
  * Une bonne réponse, fêtée par toute la table : l'avatar décolle comme une fusée et éclate en
- * parts de camembert. S'il en gagne un, sa part vole jusqu'à un camembert géant et s'y emboîte.
+ * confettis. S'il gagne un emblème, celui-ci vole jusqu'à son pion, géant, et s'y sertit.
  *
  * Une bonne réponse simple arrive vingt fois par partie : elle se fête sur le plateau, sans
  * cacher la réponse ni le « Le saviez-vous ? ». Rien n'attend la fin : la partie continue.
@@ -78,6 +80,9 @@ export const CorrectCelebration: React.FC<{
   onDone: () => void;
 }> = ({ celebration, categories, wedgesToWin, onDone }) => {
   const { player, wedge, isVictory = false } = celebration;
+  const { style } = useContext(PawnStyleContext);
+  /** L'emblème est serti : il passe de la fête au pion, qui s'allume s'il est complet. */
+  const [isSet, setIsSet] = useState(wedge === null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const isFullScreen = wedge !== null || isVictory;
   const hasAll = player.wedges.length >= wedgesToWin;
@@ -118,7 +123,7 @@ export const CorrectCelebration: React.FC<{
       burst(SNAP_S + 0.35, 0.2, 0.35, colors);
       burst(SNAP_S + 0.65, 0.8, 0.35, colors);
       burst(SNAP_S + 1, 0.5, 0.25, colors);
-      at(SNAP_S, () => soundManager.playWedgeWin());
+      at(SNAP_S, () => { setIsSet(true); soundManager.playWedgeWin(); });
     } else {
       burst(LAUNCH_S, 0.5, 0.42, allColors);
       burst(LAUNCH_S + 0.25, 0.5, 0.3, allColors);
@@ -156,6 +161,38 @@ export const CorrectCelebration: React.FC<{
     </motion.span>
   );
 
+  const spot = EMBLEM_SPOTS[sliceIndex];
+  const goldenPawn = (
+    <motion.div
+      initial={{ y: '80vh', scale: 0.6 }}
+      animate={{ y: 0, scale: wedge ? [0.6, 1, 1, 1.14, 1] : [0.6, 1.12, 1] }}
+      transition={{
+        y: { duration: LAUNCH_S, ease: EASE_OUT_SOFT },
+        scale: wedge ? { duration: SNAP_S + 0.5, times: [0, 0.35, 0.7, 0.85, 1] } : { duration: LAUNCH_S + 0.5 },
+      }}
+      className="relative h-[66vmin] w-[66vmin]"
+    >
+      <QuestionPawn
+        color={color}
+        avatarId={(AVATARS.find(avatar => avatar.id === player.avatarId) ?? AVATARS[0]).id}
+        wedges={isSet ? player.wedges : player.wedges.filter(owned => owned !== wedge)}
+        categories={categories}
+        isComplete={hasAll && isSet}
+      />
+      {wedge && spot && !isSet && (
+        <motion.img
+          src={emblemImage(wedge)}
+          alt=""
+          initial={{ x: `${spot[0] < 50 ? -60 : 60}vmin`, y: '-30vmin', scale: 0, rotate: 300 }}
+          animate={{ x: 0, y: 0, scale: [0, 3, 1], rotate: 0 }}
+          transition={{ delay: 0.3, duration: SNAP_S - 0.3, ease: 'easeIn', scale: { delay: 0.3, duration: SNAP_S - 0.3, times: [0, 0.45, 1] } }}
+          className="absolute"
+          style={{ left: `${spot[0] - EMBLEM_SIZE / 2}%`, top: `${spot[1] - EMBLEM_SIZE / 2}%`, width: `${EMBLEM_SIZE}%` }}
+        />
+      )}
+    </motion.div>
+  );
+
   return (
     <motion.div
       ref={boxRef}
@@ -170,7 +207,7 @@ export const CorrectCelebration: React.FC<{
           : 'left-0 top-0 gap-[2vmin] bg-[radial-gradient(closest-side,rgb(2_6_23/0.88)_55%,transparent)] landscape:h-dvh landscape:w-[min(100dvh,60vw)] portrait:h-[43dvh] portrait:w-full'
       }`}
     >
-      {isFullScreen ? (
+      {isFullScreen && style === 'question' ? goldenPawn : isFullScreen ? (
         <motion.div
           initial={{ scale: 0, rotate: 0 }}
           animate={{ scale: [0, 1, 1, 1.12, 1], rotate: [0, 0, 0, 360, 360] }}
@@ -201,11 +238,11 @@ export const CorrectCelebration: React.FC<{
         className="max-w-[92%] text-center font-black leading-tight text-white"
       >
         <p className={isVictory ? 'text-[10vmin]' : isFullScreen ? 'text-[8vmin]' : 'text-[7vmin] portrait:text-[6vmin]'}>
-          {isVictory ? `${player.name} a gagné !` : wedge ? `Camembert ${CATEGORIES[wedge].name} !` : `Bravo ${player.name} !`}
+          {isVictory ? `${player.name} a gagné !` : wedge ? `Emblème ${CATEGORIES[wedge].name} !` : `Bravo ${player.name} !`}
         </p>
         {wedge && (
           <p className={`mt-[1vmin] text-[5vmin] ${hasAll ? 'text-amber-300' : ''}`}>
-            {hasAll ? `${player.name} a tout ! Direction le centre` : `${player.name} · ${player.wedges.length}/${wedgesToWin}`}
+            {hasAll ? `${player.name} a tout ! Direction le centre` : `${player.name} · ${Math.min(player.wedges.length, wedgesToWin)}/${wedgesToWin}`}
           </p>
         )}
       </motion.div>

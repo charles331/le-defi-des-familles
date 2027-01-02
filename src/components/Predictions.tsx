@@ -3,6 +3,7 @@ import { GameState, Player } from '../types';
 import { PREDICTION_STREAK_GOAL, hasJustWonSpin } from '../server/predictions';
 import { AVATARS } from '../data/avatars';
 import { safeCssColor } from '../utils/motion';
+import { useReadingSeconds } from '../utils/useReadingSeconds';
 import { soundManager } from '../utils/sound';
 
 type Bets = NonNullable<GameState['predictions']>['bets'];
@@ -30,15 +31,21 @@ interface PredictionPadProps {
   answererName: string;
   myBet: boolean | null;
   onPredict: (willKnow: boolean) => void;
+  closesAt: number | null;
+  isReadAloud: boolean;
   /** Pronostics justes d'affilée ; absent quand les bonus sont coupés. */
   streak?: number;
 }
 
-/** Sur le téléphone de ceux qui regardent. Le pari se change jusqu'à la réponse. */
-export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBet, onPredict, streak }) => (
+/** Sur le téléphone de ceux qui regardent. On parie une fois, pendant la lecture. */
+export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBet, onPredict, closesAt, isReadAloud, streak }) => {
+  const secondsLeft = useReadingSeconds(closesAt);
+  const isClosed = closesAt !== null && secondsLeft === 0;
+  const isLocked = myBet !== null || isClosed;
+  return (
   <div className="space-y-2 rounded-2xl border-2 border-indigo-300 bg-indigo-50 p-3 text-center dark:border-indigo-700 dark:bg-indigo-950">
     <p className="text-base font-black text-indigo-950 dark:text-indigo-100">
-      {myBet === null ? `Votre pronostic sur ${answererName} ?` : 'C’est noté ! Verdict à la réponse.'}
+      {myBet !== null ? 'C’est noté ! Verdict à la réponse.' : isClosed ? 'Les paris sont fermés.' : `Votre pronostic sur ${answererName} ?`}
     </p>
     <div className="grid grid-cols-2 gap-2.5">
       {[true, false].map(willKnow => (
@@ -46,11 +53,12 @@ export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBe
           key={String(willKnow)}
           type="button"
           aria-pressed={myBet === willKnow}
+          disabled={isLocked}
           onClick={() => { soundManager.playClick(); onPredict(willKnow); }}
           className={`flex min-h-20 flex-col items-center justify-center rounded-2xl border-4 text-base font-black transition-colors ${
             myBet === willKnow
               ? 'border-indigo-600 bg-indigo-600 text-white'
-              : 'border-indigo-200 bg-white text-indigo-950 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-100'
+              : `border-indigo-200 bg-white text-indigo-950 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-100 ${isLocked ? 'opacity-40' : ''}`
           }`}
         >
           <span className="text-2xl" aria-hidden="true">{willKnow ? '👍' : '👎'}</span>
@@ -58,9 +66,11 @@ export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBe
         </button>
       ))}
     </div>
+    {!isLocked && <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200">{isReadAloud || closesAt === null ? 'Un seul choix, avant la fin de la lecture' : `Un seul choix, encore ${secondsLeft} s`}</p>}
     {streak !== undefined && <StreakLine streak={streak} />}
   </div>
-);
+  );
+};
 
 /** La série en cours, et ce qu'elle rapporte. */
 export const StreakLine: React.FC<{ streak: number }> = ({ streak }) => (

@@ -12,7 +12,7 @@ export interface PublicQuestion extends Omit<Question, 'correctAnswerIndex' | 'e
 
 export interface PublicGameState extends Omit<
   GameState,
-  'currentQuestion' | 'questionsPool' | 'usedQuestionIds' | 'seenQuestionIds' | 'customPacks' | 'answerUndo' | 'pendingAnswer'
+  'currentQuestion' | 'questionsPool' | 'usedQuestionIds' | 'seenQuestionIds' | 'customPacks' | 'answerUndo'
 > {
   currentQuestion: PublicQuestion | null;
   customPacks?: Array<{ name: string; questionCount: number }>;
@@ -48,7 +48,7 @@ export function createGameStateView(
     usedQuestionIds: _usedQuestionIds,
     seenQuestionIds: _seenQuestionIds,
     answerUndo: _answerUndo,
-    pendingAnswer: _pendingAnswer,
+    pendingAnswer,
     customPacks,
     currentQuestion,
     ...publicState
@@ -68,6 +68,11 @@ export function createGameStateView(
   return {
     ...publicState,
     serverNow: now,
+    pendingAnswer: pendingAnswer?.isFromPlayer && state.phase === 'question'
+      && pendingAnswer.questionId === currentQuestion?.id
+      && state.players[state.activePlayerIndex]?.id === socketId
+      ? pendingAnswer
+      : undefined,
     predictions: visiblePredictions(state, socketId),
     isTableScreen: isTableScreenSocket(state.settings, socketId, hostSocketId) || undefined,
     isTableScreenOnline: state.settings.isTabletMode === true ? isHostOnline : undefined,

@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { BoardTile, CategoryId, Player } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { AVATARS } from '../data/avatars';
+import { PawnStyleContext } from './pawnStyle';
+import { QuestionPawn } from './QuestionPawn';
 import { resolveTilePath } from '../data/boards';
 import { soundManager } from '../utils/sound';
 import { EASE_OUT_SOFT, EASE_SPRING, PAWN_STEP_MS, safeCssColor, shade, tint, withAlpha } from '../utils/motion';
@@ -39,6 +41,8 @@ interface PlayerPawn3DProps {
   reducedMotion: boolean;
   /** Rang du pion sur une case très occupée (0 derrière, 1 devant), sinon `null`. */
   crowdedRow?: 0 | 1 | null;
+  /** Part du haut du plateau que le cadre rogne. */
+  croppedTop?: number;
   /** Pendant le choix de la case, les pions des autres laissent voir le plateau. */
   isFaded?: boolean;
   /** Les six catégories du plateau, dans l'ordre des parts du porte-camemberts. */
@@ -66,9 +70,11 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   stackIndex,
   reducedMotion,
   crowdedRow = null,
+  croppedTop = 0,
   isFaded = false,
   wedgeOrder = PAWN_WEDGE_ORDER
 }) => {
+  const { style, target } = useContext(PawnStyleContext);
   const [travelPath, setTravelPath] = useState<BoardTile[] | null>(null);
   const [impact, setImpact] = useState(false);
   const [wedgeFlash, setWedgeFlash] = useState(false);
@@ -112,9 +118,14 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
 
   const pathTiles = travelPath && travelPath.length > 1 ? travelPath : null;
   const framesX = (pathTiles || [currentTile as BoardTile]).map(tile => toPx(tile.x) - size / 2 + fanPx);
-  const framesY = (pathTiles || [currentTile as BoardTile]).map(
-    tile => toPx(tile.y) - groundY - stackLiftPx
-  );
+  // Sur la case du haut, le pion debout dépasse du cadre et perdait la tête : il descend
+  // alors juste assez pour tenir, et le second rang garde son écart avec le premier.
+  const pawnHeight = style === 'question' ? size * 1.5 : size * 0.97;
+  const highestY = croppedTop * boardPx + pawnHeight - groundY + (crowdedRow === 1 ? size * 0.8 : 0);
+  const restingY = (tile: BoardTile) => toPx(tile.y) - groundY - stackLiftPx;
+  const framesY = (pathTiles || [currentTile as BoardTile]).map(tile => Math.max(highestY, restingY(tile)));
+  // La flèche n'a plus de place au-dessus : elle passe à côté de la tête.
+  const isUnderEdge = restingY(currentTile as BoardTile) < highestY + size * 0.24;
   const stepCount = pathTiles ? pathTiles.length - 1 : 0;
   const travelDuration = (stepCount * PAWN_STEP_MS) / 1000;
   const travelTimes = pathTiles
@@ -327,7 +338,30 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
           animate={{ scale: impact ? [1, 1.13, 1] : 1 }}
           transition={{ duration: 0.45, ease: EASE_SPRING }}
         >
-          {/* The token itself: an extruded disc seen in three-quarter view */}
+          {/* The token itself: the golden "?", or an extruded disc seen in three-quarter view */}
+          {style === 'question' ? (
+            /* L'image porte déjà son relief : la pencher encore la déformerait. Son pied
+               touche le sol au même point que l'ombre, à 96 % de sa hauteur. */
+            <div className="absolute" style={{ left: -size * 0.318, top: groundY - size * 1.53, width: size * 1.636, height: size * 1.636 }}>
+              <QuestionPawn
+                color={pawnColor}
+                avatarId={avatar.id}
+                wedges={player.wedges}
+                categories={wedgeOrder}
+                isComplete={player.wedges.length >= target}
+              />
+              {/* Emblem won: golden burst around the pawn */}
+              {wedgeFlash && (
+                <motion.div
+                  className="pointer-events-none absolute rounded-full border-2 border-amber-300"
+                  style={{ inset: '8% 18% 30%' }}
+                  initial={{ scale: 0.7, opacity: 1 }}
+                  animate={{ scale: 1.5, opacity: 0 }}
+                  transition={{ duration: 1.1, ease: 'easeOut', repeat: 1 }}
+                />
+              )}
+            </div>
+          ) : (
           <div
             style={{
               position: 'absolute',
@@ -413,12 +447,15 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
               />
             )}
           </div>
+          )}
 
           {/* "It is my turn" caret above the token */}
           {isActive && (
             <div
               className="absolute flex flex-col items-center"
-              style={{ left: 0, right: 0, top: -size * 0.26 }}
+              style={isUnderEdge
+                ? { left: size * 1.05, top: style === 'question' ? groundY - size * 1.2 : size * 0.3 }
+                : { left: 0, right: 0, top: style === 'question' ? groundY - size * 1.74 : -size * 0.26 }}
             >
               <div
                 className="rounded-full px-1.5 py-0.5 font-black text-slate-950 shadow-lg"
