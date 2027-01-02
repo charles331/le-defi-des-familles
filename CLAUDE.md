@@ -292,6 +292,8 @@ Points de vigilance connus :
   heure envoyée par le serveur passe par `toDeviceClock` avant d'être comparée à
   `Date.now()` ; et à la fin du temps, c'est le serveur qui tranche, avec la réponse
   touchée (`pendingAnswer`), pas le premier appareil arrivé.
+- Un écran chargé à la demande passe par `lazyScreen`, jamais par `React.lazy` : une page restée
+  ouverte pendant une mise en ligne réclame des fichiers disparus, et se recharge alors seule.
 - Un joueur qui revient change d'identifiant : tout nouveau champ de `GameState` qui en
   porte un s'ajoute à `transferSeatReferences` (`src/server/seats.ts`).
 - `questionStartTime` peut être **dans l'avenir** : on lit encore la carte (ADR 0015). Tout

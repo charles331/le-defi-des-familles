@@ -1,7 +1,7 @@
-import React from 'react';
-import { PLAYER_COLORS } from '../data/avatars';
+import React, { useState } from 'react';
+import { AVATARS, PLAYER_COLORS } from '../data/avatars';
 import { CategoryId } from '../types';
-import { parseHex } from '../utils/motion';
+import { parseHex, safeCssColor } from '../utils/motion';
 
 /**
  * Dossier des calques rendus en 3D (`assets-source/pion/`). Ils sont mis en cache pour un an :
@@ -40,12 +40,27 @@ export const QuestionPawn: React.FC<{
   wedges: CategoryId[];
   categories: CategoryId[];
   isComplete?: boolean;
-}> = ({ color, avatarId, wedges, categories, isComplete = false }) => (
-  <div className="pointer-events-none absolute inset-0 select-none">
-    <img src={`${LAYERS}/${isComplete ? 'complet' : 'corps'}-${closestPawnColor(color)}.webp`} alt="" draggable={false} className="absolute inset-0 h-full w-full" />
-    {categories.map((category, index) => wedges.includes(category) && EMBLEM_SPOTS[index] && (
-      <img key={category} src={emblemImage(category)} alt="" draggable={false} style={centred(EMBLEM_SPOTS[index][0], EMBLEM_SPOTS[index][1], EMBLEM_SIZE)} />
-    ))}
-    <img src={`${LAYERS}/tete-${avatarId}.webp`} alt="" draggable={false} style={centred(HEAD.x, HEAD.y, HEAD.size)} />
-  </div>
-);
+}> = ({ color, avatarId, wedges, categories, isComplete = false }) => {
+  const [isMissing, setIsMissing] = useState(false);
+  // Réseau coupé avant la première image : un jeton simple, plutôt qu'une image cassée.
+  if (isMissing) {
+    return (
+      <div
+        className="absolute left-[21%] top-[8%] flex h-[62%] w-[52%] items-center justify-center rounded-full border-4 border-amber-300 text-2xl"
+        style={{ backgroundColor: safeCssColor(color) }}
+      >
+        {AVATARS.find(({ id }) => id === avatarId)?.emoji}
+      </div>
+    );
+  }
+  const layer = { alt: '', draggable: false, onError: () => setIsMissing(true) };
+  return (
+    <div className="pointer-events-none absolute inset-0 select-none">
+      <img {...layer} src={`${LAYERS}/${isComplete ? 'complet' : 'corps'}-${closestPawnColor(color)}.webp`} className="absolute inset-0 h-full w-full" />
+      {categories.map((category, index) => wedges.includes(category) && EMBLEM_SPOTS[index] && (
+        <img {...layer} key={category} src={emblemImage(category)} style={centred(EMBLEM_SPOTS[index][0], EMBLEM_SPOTS[index][1], EMBLEM_SIZE)} />
+      ))}
+      <img {...layer} src={`${LAYERS}/tete-${avatarId}.webp`} style={centred(HEAD.x, HEAD.y, HEAD.size)} />
+    </div>
+  );
+};

@@ -28,35 +28,27 @@ import { VerdictRevisionBar } from './components/VerdictRevisionBar';
 import { isQuestionOffPhones } from './server/tableScreen';
 import { loadSeenQuestionIds, recordSeenQuestion } from './utils/seenQuestions';
 import { OfflineBanner } from './components/OfflineBanner';
+import { lazyScreen, preloadScreens } from './utils/lazyScreen';
 import { useWakeLock } from './utils/wakeLock';
 import { questionRevealDelayMs, usePrefersReducedMotion } from './utils/motion';
 
-const VictoryModal = React.lazy(() =>
-  import('./components/VictoryModal').then(module => ({ default: module.VictoryModal }))
-);
-const FirstPlayerDraw = React.lazy(() =>
-  import('./components/FirstPlayerDraw').then(module => ({ default: module.FirstPlayerDraw }))
-);
+const VictoryModal = lazyScreen(() => import('./components/VictoryModal').then(module => module.VictoryModal));
+const FirstPlayerDraw = lazyScreen(() => import('./components/FirstPlayerDraw').then(module => module.FirstPlayerDraw));
 const LiveCameraProvider = React.lazy(() =>
   import('./components/LiveCameraOverlay').then(module => ({ default: module.LiveCameraProvider }))
 );
-const GameCanvasBoard = React.lazy(() =>
-  import('./components/GameCanvasBoard').then(module => ({ default: module.GameCanvasBoard }))
-);
-const TableScreen = React.lazy(() =>
-  import('./components/TableScreen').then(module => ({ default: module.TableScreen }))
-);
-const PredictionWheel = React.lazy(() =>
-  import('./components/PredictionWheel').then(module => ({ default: module.PredictionWheel }))
-);
-const QuestionModal = React.lazy(() =>
-  import('./components/QuestionModal').then(module => ({ default: module.QuestionModal }))
-);
+const GameCanvasBoard = lazyScreen(() => import('./components/GameCanvasBoard').then(module => module.GameCanvasBoard));
+const TableScreen = lazyScreen(() => import('./components/TableScreen').then(module => module.TableScreen));
+const PredictionWheel = lazyScreen(() => import('./components/PredictionWheel').then(module => module.PredictionWheel));
+const QuestionModal = lazyScreen(() => import('./components/QuestionModal').then(module => module.QuestionModal));
 
 export default function App() {
   const reducedMotion = usePrefersReducedMotion();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
+  // Au salon, on a le temps : plus rien à télécharger quand la première carte s'ouvre.
+  const isInRoom = gameState !== null;
+  useEffect(() => { if (isInRoom) preloadScreens(); }, [isInRoom]);
   const [currentUserId, setCurrentUserId] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [emojiEvent, setEmojiEvent] = useState<EmojiReaction | null>(null);
