@@ -18,6 +18,9 @@ téléphone comme un gobelet et voir le dé rouler sur la tablette.
   côté où l'on verse donne l'écart de direction. Le serveur ne reçoit que ces deux nombres, déjà
   bornés ; les mesures ne quittent pas le téléphone.
 - **Mode tablette seulement.** Ailleurs, celui qui retourne son écran ne voit plus le plateau.
+- **Le geste s'explique une fois.** Chaque joueur voit comment lancer jusqu'à ce qu'il l'ait
+  fait, puis plus jamais. L'appareil retient le prénom, car on peut jouer à plusieurs sur un
+  téléphone ; retourner et glisser s'apprennent séparément.
 
 ## Conséquences
 

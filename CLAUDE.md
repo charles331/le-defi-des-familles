@@ -212,7 +212,9 @@ Points de vigilance connus :
   poussée et remet le dé dans son coin, quoi qu'ait envoyé le serveur.
 - En mode tablette, on lance aussi en **retournant le téléphone** (`PourDie`, `phoneFlip`,
   ADR 0017), le pouce sur le dé. Le capteur n'est écouté que sous le pouce, et relâcher lance
-  toujours : ne jamais faire dépendre un tour d'un capteur ou d'une autorisation. Safari
+  toujours : ne jamais faire dépendre un tour d'un capteur ou d'une autorisation. Le geste
+  s'explique à chaque joueur jusqu'à sa première réussite, puis plus jamais (`throwTips`) :
+  c'est la seule exception au dé sans texte, voulue par le propriétaire du projet. Safari
   **et** Chrome demandent l'accord, et l'accord ne prouve rien : seule une mesure compte.
 - Les bonus ne se dépensent pas tous au même endroit. 50/50 et Joker emblème
   s'arment sur la carte (`useBonus`, phase `question`) ; le **Grand saut** se joue

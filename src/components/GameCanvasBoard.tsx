@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { soundManager } from '../utils/sound';
 import { useFlipAccess } from '../utils/phoneFlip';
+import { knowsThrow, rememberThrow } from '../utils/throwTips';
 import { PourDie } from './PourDie';
 import { DICE_REST, describeFlight, flightToPixels } from '../server/diceThrow';
 import { isCardReadAloud } from '../server/turnRoles';
@@ -555,8 +556,10 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     []
   );
 
-  const handleRollClick = (push: { power: number; angle: number } | null) => {
+  const handleRollClick = (push: { power: number; angle: number } | null, isFlip = false) => {
     if (!isMyTurn || gameState.phase !== 'rolling' || hasRequestedRoll) return;
+
+    if (activePlayer) rememberThrow(isFlip ? 'flip' : 'swipe', activePlayer.name);
 
     setHasRequestedRoll(true);
     // Pas de culbute locale avant la réponse : le parcours vient du serveur, et
@@ -712,6 +715,13 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   const canPour = gameState.settings.isTabletMode === true && isMyTurn
     && gameState.phase === 'rolling' && gameState.isPaused !== true;
   const flip = useFlipAccess(canPour);
+  const isPouring = canPour && flip.access !== 'none';
+  // Le geste s'explique à chacun jusqu'à ce qu'il l'ait réussi une fois, puis plus jamais.
+  const activeName = activePlayer?.name ?? '';
+  const needsThrowTip = useMemo(
+    () => isMyTurn && gameState.phase === 'rolling' && !knowsThrow(isPouring ? 'flip' : 'swipe', activeName),
+    [isMyTurn, gameState.phase, isPouring, activeName],
+  );
 
   const phaseHint = () => {
     // Tant que le dé n'est pas posé, on ne parle pas encore de destination :
@@ -1210,17 +1220,30 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   // Contour net : le texte est posé à même la couleur du joueur, jaune comprise.
                   style={{ textShadow: '1px 1px 0 #020617, -1px 1px 0 #020617, 1px -1px 0 #020617, -1px -1px 0 #020617, 0 1px 5px #020617' }}
                 >
-                  {isMyTurn ? 'Glissez le dé' : activePlayer?.name}
+                  {!isMyTurn ? activePlayer?.name : needsThrowTip ? 'Glissez le dé' : 'À vous !'}
                 </span>
               )}
             </div>
           )}
         </motion.div>
 
-        {canPour && flip.access !== 'none' && !hasRequestedRoll && !isRollingLocally && (
+        {isPouring && !hasRequestedRoll && !isRollingLocally && (
           <div className="absolute inset-0 pointer-events-none [&>*]:pointer-events-auto" style={{ zIndex: BOARD_LAYER.overlay }}>
-            <PourDie access={flip.access} onRequestAccess={flip.request} onThrow={handleRollClick} />
+            <PourDie access={flip.access} onRequestAccess={flip.request} onThrow={handleRollClick} isFirstTime={needsThrowTip} />
           </div>
+        )}
+
+        {needsThrowTip && !isPouring && dockMode === 'roll' && !showPassDeviceScreen && !hasRequestedRoll && !isRollingLocally && (
+          /* En retard d'une seconde : le capteur a le temps de répondre, et de proposer l'autre geste. */
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1, duration: 0.3 }}
+            className="pointer-events-none absolute bottom-[3%] right-[25%] max-w-[55%] rounded-2xl border border-amber-400 bg-slate-950/95 px-3 py-2 text-sm font-bold leading-tight text-amber-300"
+            style={{ zIndex: BOARD_LAYER.overlay }}
+          >
+            Posez le doigt sur le dé, glissez vers le centre et lâchez{'\u00a0'}👉
+          </motion.p>
         )}
 
         {/* --------------------------------------------------- board overlays */}
