@@ -29,6 +29,17 @@ test('seuls ceux qui regardent parient : ni le joueur, ni le lecteur, ni un inco
   assert.equal(canPredict({ ...state, settings: { ...settings, isLocalMode: true } }, 'zoe'), false);
 });
 
+test('à deux, le lecteur parie, et une seule fois ; jamais celui qui répond', () => {
+  const duo = { ...table(), players: ['tom', 'lea'].map(id => createPlayer(id)) };
+  assert.deepEqual(['tom', 'lea', 'inconnu'].map(id => canPredict(duo, id)), [false, true, false]);
+  assert.equal(canPredict({ ...duo, settings: { ...settings, isLocalMode: true } }, 'lea'), false);
+  assert.equal(placePrediction(duo, 'lea', true, NOW), true);
+  assert.equal(placePrediction(duo, 'lea', false, NOW), false);
+  assert.deepEqual(seen(duo, 'tom'), [{ playerId: 'lea' }], 'le joueur ne sait pas ce qu’elle a parié');
+  resolveAnswer(duo, settings, testBoard, 1);
+  assert.deepEqual(duo.players[1].predictionTally, { right: 1, total: 1 });
+});
+
 test('un pari reste secret jusqu’au verdict, sauf pour son auteur', () => {
   const state = table();
   assert.equal(placePrediction(state, 'zoe', false, NOW), true);

@@ -12,7 +12,10 @@ Pendant une carte, les téléphones des autres joueurs n'affichaient que « Zoé
 - **« Saura » ou « Saura pas »**, dévoilé au verdict. Aucun effet sur le score : le jeu
   reste une course aux camemberts, et parier contre quelqu'un ne doit rien rapporter.
 - **Ni le joueur, ni le lecteur.** Le lecteur a la solution et tranche les cartes ouvertes.
-  À deux joueurs avec lecteur, il n'y a donc pas de pronostic.
+  **Sauf à deux joueurs** : il n'y aurait jamais de pronostic, et c'est demandé par des joueuses qui
+  jouent à deux. Le lecteur parie alors, avant d'avoir fini de lire comme tout le monde. Il connaît
+  la solution, pas ce que l'autre sait ; sur une carte ouverte il juge aussi la réponse, mais à voix
+  haute devant la seule autre personne de la table.
 - **Secret jusqu'à la réponse.** Les écrans montrent *qui* a parié, le serveur ne leur
   envoie pas *quoi* : le pari de la table souffle, ou décourage.
 - **Rien n'attend un pari**, et n'en pas poser est normal.

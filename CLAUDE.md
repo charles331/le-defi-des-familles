@@ -330,7 +330,7 @@ Points de vigilance connus :
 - Les réactions sont offertes à ceux qui regardent (`isOnlooker`), jamais au lecteur ni à
   celui qui répond pendant la question : le lecteur a la solution.
 - On parie **une fois**, avant la fin de la lecture (`predictionsCloseAt`) : rouvrir les paris
-  ensuite, c'est laisser parier après la réponse.
+  ensuite, c'est laisser parier après la réponse. Le lecteur ne parie qu'à deux joueurs.
 - Les pronostics (ADR 0014) sont secrets jusqu'au verdict : `visiblePredictions` retire
   `willKnow` de la vue des autres. Ils ne touchent jamais au score : ils ne rapportent
   qu'un tour de roue, et seulement en mode bonus.
