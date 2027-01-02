@@ -14,7 +14,9 @@ export const PREDICTION_STREAK_GOAL = 5;
  * Ni celui qui répond, ni le lecteur : l'un parierait sur lui-même, l'autre a la solution
  * sous les yeux et tranche les cartes ouvertes.
  */
-export function canPredict(state: OnlookerState & Pick<GameState, 'isPaused' | 'currentQuestion'>, playerId: string): boolean {
+export function canPredict(state: OnlookerState & Pick<GameState, 'isPaused' | 'currentQuestion' | 'activeQuestionBonus'>, playerId: string): boolean {
+  // L'aide d'un ami relance le chrono : sans ce refus, elle rouvrirait les paris (ADR 0020).
+  if (state.activeQuestionBonus?.type === 'help_friend') return false;
   return state.phase === 'question' && !state.isPaused && Boolean(state.currentQuestion) && isOnlooker(state, playerId);
 }
 

@@ -7,6 +7,7 @@ import { AVATARS } from '../data/avatars';
 import { CATEGORIES } from '../data/categories';
 import { resolveBoardCategories } from '../data/boards';
 import { PREDICTION_STREAK_GOAL } from '../server/predictions';
+import { friendHelpText } from './FriendHelp';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { cardReaderId, isCardReadAloud } from '../server/turnRoles';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
@@ -348,6 +349,8 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
           <p className="rounded-xl bg-pink-500/20 px-3 py-2 text-lg font-black text-pink-100">
             {gameState.activeQuestionBonus.type === 'camembert_joker'
               ? '🏅 Joker ! Une bonne réponse rapporte un emblème'
+              : gameState.activeQuestionBonus.type === 'help_friend'
+              ? friendHelpText(gameState.activeQuestionBonus, question, gameState.players)
               : gameState.activeQuestionBonus.type === 'other_card'
               ? '🔄 Autre carte ! Voici une nouvelle question'
               : '🎯 50/50 ! Deux mauvaises réponses en moins'}

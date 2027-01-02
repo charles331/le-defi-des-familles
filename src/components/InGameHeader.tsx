@@ -217,7 +217,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               // Sur un téléphone, la liste sous le plateau les montre déjà : ici, ils
               // poussaient « Règles » et « Quitter » hors de l’écran.
               className="flex max-sm:hidden items-center gap-1 rounded-xl border border-pink-500/40 bg-pink-500/10 px-2 py-1.5 text-xs font-black text-pink-200"
-              title="Vos bonus. 50/50, Joker et Autre carte : pendant votre question. Grand saut : une fois le dé posé."
+              title="Vos bonus. 50/50, Joker, Autre carte et L’aide d’un ami : pendant votre question. Grand saut : une fois le dé posé."
             >
               {myBonuses.map(type => <span key={type}>{BONUS_LOOK[type].emoji} {bonusHolder?.bonuses?.[type]}</span>)}
             </div>

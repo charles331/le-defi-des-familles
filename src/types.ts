@@ -31,7 +31,7 @@ export type QuestionFormat = 'mcq' | 'boolean' | 'open';
  *   carte : les deux autres jouent sur ce qu'on répond, celui-ci sur là où l'on
  *   va — typiquement, atteindre la case camembert qu'on vise depuis trois tours.
  */
-export type BonusType = 'fifty_fifty' | 'camembert_joker' | 'big_leap' | 'other_card';
+export type BonusType = 'fifty_fifty' | 'camembert_joker' | 'big_leap' | 'other_card' | 'help_friend';
 
 export type PlayerBonuses = Partial<Record<BonusType, number>>;
 
@@ -161,6 +161,9 @@ export interface ActiveQuestionBonus {
   type: BonusType;
   playerId: string;
   hiddenOptionIndexes: number[];
+  /** « L'aide d'un ami » : qui conseille, et l'option qu'il propose (ADR 0020). */
+  helperId?: string;
+  advice?: number | null;
 }
 
 export type GamePhase =

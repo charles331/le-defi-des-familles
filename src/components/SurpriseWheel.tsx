@@ -25,7 +25,7 @@ export interface SurpriseWheelSpin {
  * La rotation de la roue, partagée par la carte des téléphones et l'écran de
  * table. Rien n'est tiré ici : le quartier vient du serveur, c'est la condition
  * pour que la roue s'arrête au même endroit partout — le client tirait son propre
- * quartier, et deux quartiers portent le même 50/50.
+ * quartier, et deux quartiers portaient alors le même 50/50.
  */
 export function useSurpriseWheel(
   wheel: { slot: number; startedAt: number | null } | null | undefined,

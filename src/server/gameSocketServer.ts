@@ -5,6 +5,7 @@ import { Server, Socket } from 'socket.io';
 import { QUESTIONS_DATABASE } from '../data/questions';
 import { BOARD_CATEGORY_COUNT, buildBoard, resolveBoardCategories } from '../data/boards';
 import { answerFinale, continueFinale, finaleDueAt, openFinaleCard, settleFinaleRound } from './finale';
+import { ADVICE_MIN_INTERVAL_MS, giveAdvice, useHelpFriendBonus } from './friendHelp';
 import { advanceTurn, calculateMoves, isOpenCity, removePlayerFromGame, resetGameForNewRound, resolveAnswer, togglePauseState } from './gameEngine';
 import {
   beginFirstPlayerDraw,
@@ -53,6 +54,7 @@ import { ABSENT_TURN_GRACE_MS, handOverAbsentReader, skipAbsentActivePlayer } fr
 import { pickQuestionForPlayer } from './questionSelection';
 import {
   BIG_LEAP_BONUS,
+  HELP_FRIEND_BONUS,
   OTHER_CARD_BONUS,
   BONUS_ROSTER,
   awardSurpriseBonus,
@@ -1656,7 +1658,7 @@ export function attachGameSocketServer(
 
     // Use a stored question bonus. The server chooses the eliminated answers so
     // the correct answer never needs to be sent to the answering player's client.
-    on('use-bonus', (data: { roomCode: string; bonusType: string }) => {
+    on('use-bonus', (data: { roomCode: string; bonusType: string; helperId?: unknown }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || isPaused(room)) return;
       if (!BONUS_ROSTER.includes(data.bonusType as BonusType)) return;
@@ -1679,12 +1681,25 @@ export function attachGameSocketServer(
         if (!useLeapBonus(room.gameState, board)) return;
       } else if (data.bonusType === OTHER_CARD_BONUS) {
         if (!useOtherCardBonus(room.gameState, Date.now())) return;
+      } else if (data.bonusType === HELP_FRIEND_BONUS) {
+        if (!useHelpFriendBonus(room.gameState, data.helperId, Date.now())) return;
       } else if (!useBonus(room.gameState, data.bonusType as BonusType)) {
         return;
       }
 
       emitGameState(room);
       persist();
+    });
+
+    // Le conseil de l'ami appelé (`friendHelp.ts`) : il montre une réponse, il ne la donne pas.
+    on('give-advice', (data: { roomCode: string; optionIndex: unknown }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id)) return;
+      const now = Date.now();
+      if (now - lastAdviceAt < ADVICE_MIN_INTERVAL_MS) return;
+      if (!giveAdvice(room.gameState, socket.id, data.optionIndex)) return;
+      lastAdviceAt = now;
+      emitGameState(room);
     });
 
     // Submit Question Answer
@@ -1811,6 +1826,7 @@ export function attachGameSocketServer(
     // objet à la place de l'emoji et faire planter le rendu de toute la table.
     let lastReactionAt = 0;
     let lastPredictionAt = 0;
+    let lastAdviceAt = 0;
     on('send-emoji', (data: { roomCode: string; emoji: unknown }) => {
       const room = getRoom(data.roomCode, socket.id);
       if (!room || !room.sockets.has(socket.id)) return;

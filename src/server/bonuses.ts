@@ -6,6 +6,7 @@ export const FIFTY_FIFTY_BONUS = 'fifty_fifty' as const;
 export const CAMEMBERT_JOKER_BONUS = 'camembert_joker' as const;
 export const BIG_LEAP_BONUS = 'big_leap' as const;
 export const OTHER_CARD_BONUS = 'other_card' as const;
+export const HELP_FRIEND_BONUS = 'help_friend' as const;
 
 /** Bonus qu'un joueur peut détenir et utiliser. */
 export const BONUS_ROSTER: BonusType[] = [
@@ -13,6 +14,7 @@ export const BONUS_ROSTER: BonusType[] = [
   CAMEMBERT_JOKER_BONUS,
   BIG_LEAP_BONUS,
   OTHER_CARD_BONUS,
+  HELP_FRIEND_BONUS,
 ];
 
 /**
@@ -24,12 +26,13 @@ export const BONUS_ROSTER: BonusType[] = [
  * Le Grand saut prend l'un des deux quartiers vides d'origine. Il n'en prend pas
  * un aux 50/50, pour que la roue tienne sa promesse d'un lot. « Autre carte » a pris,
  * lui, l'un des trois 50/50 : il sert sur tous les formats de carte, quand le 50/50 ne
- * vaut que sur un QCM (ADR 0016).
+ * vaut que sur un QCM (ADR 0016). « L'aide d'un ami » en a pris un second : chaque lot a son
+ * quartier (ADR 0020).
  */
 export const SURPRISE_WHEEL: (BonusType | null)[] = [
   FIFTY_FIFTY_BONUS,
   BIG_LEAP_BONUS,
-  FIFTY_FIFTY_BONUS,
+  HELP_FRIEND_BONUS,
   CAMEMBERT_JOKER_BONUS,
   OTHER_CARD_BONUS,
   null,
@@ -49,6 +52,7 @@ export const BONUS_LOOK: Record<BonusType, { emoji: string; label: string; short
   [CAMEMBERT_JOKER_BONUS]: { emoji: '🏅', label: 'Joker emblème', short: 'Joker', color: '#f59e0b' },
   [BIG_LEAP_BONUS]: { emoji: '🦘', label: 'Grand saut', short: 'Saut', color: '#38bdf8' },
   [OTHER_CARD_BONUS]: { emoji: '🔄', label: 'Autre carte', short: 'Autre carte', color: '#a78bfa' },
+  [HELP_FRIEND_BONUS]: { emoji: '🤝', label: 'L’aide d’un ami', short: 'Ami', color: '#34d399' },
 };
 
 /** La couleur d'un quartier de la roue, case vide comprise. */

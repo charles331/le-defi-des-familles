@@ -350,7 +350,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
           <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             {settings.enableBonuses ? (
               <span className="font-semibold text-pink-700 dark:text-pink-300">
-                Les cases Surprise sont des boîtes mystère : elles offrent au hasard un 50/50 (éliminer deux mauvaises réponses), un Joker emblème (une bonne réponse rapporte un emblème, même hors des cases dorées), un Grand saut (avancer du double du dé) ou une Autre carte (changer de question). Et cinq pronostics justes d’affilée font gagner un tour de roue. Chaque joueur conserve ses bonus et les utilise quand il veut.
+                Les cases Surprise sont des boîtes mystère : elles offrent au hasard un 50/50 (éliminer deux mauvaises réponses), un Joker emblème (une bonne réponse rapporte un emblème, même hors des cases dorées), un Grand saut (avancer du double du dé), une Autre carte (changer de question) ou L’aide d’un ami (un autre joueur vous conseille). Et cinq pronostics justes d’affilée font gagner un tour de roue. Chaque joueur conserve ses bonus et les utilise quand il veut.
               </span>
             ) : (
               <span>

@@ -236,6 +236,9 @@ Points de vigilance connus :
 - « Autre carte » (`useOtherCardBonus`, ADR 0016) change `currentQuestion` **au milieu** de la
   phase `question` : tout état local d'une carte dépend de `question.id` (la carte porte
   cette clé), et tout champ qui décrit la carte en cours s'efface aussi là.
+- « L'aide d'un ami » (`src/server/friendHelp.ts`, ADR 0020) : `helperId` conseille, le joueur actif
+  répond. Jamais un lecteur, présent ou passé. L'appel relance `questionStartTime`, donc
+  `canPredict` refuse tout pari ensuite : sans cela, ils rouvriraient.
 - Cinq pronostics justes d'affilée valent un tour de roue (`predictionStreak`, `wheelSpins`,
   ADR 0016), joué en phase `rolling` avant le dé. `predictionWheel` décrit *cette* roue :
   tout chemin qui lance le dé ou passe le tour l'efface. Une correction de verdict rend la

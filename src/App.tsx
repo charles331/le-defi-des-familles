@@ -14,6 +14,7 @@ import { resolveBoardCategories } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
 import { jokerBlock, hidePendingPrize } from './server/bonuses';
+import { possibleHelpers } from './server/friendHelp';
 import { canPredict, predictionsCloseAt, isOnlooker } from './server/predictions';
 import { CityChoice } from './components/CityChoice';
 import { TurnBackdrop } from './components/TurnBackdrop';
@@ -409,6 +410,12 @@ export default function App() {
     }
   };
 
+  const handleGiveAdvice = (optionIndex: number) => {
+    if (socket && gameState) {
+      socket.emit('give-advice', { roomCode: gameState.roomCode, optionIndex });
+    }
+  };
+
   const handlePredict = (willKnow: boolean) => {
     if (socket && gameState) {
       socket.emit('predict', { roomCode: gameState.roomCode, willKnow });
@@ -426,9 +433,9 @@ export default function App() {
     }
   };
 
-  const handleUseBonus = (bonusType: BonusType) => {
+  const handleUseBonus = (bonusType: BonusType, helperId?: string) => {
     if (socket && gameState) {
-      socket.emit('use-bonus', { roomCode: gameState.roomCode, bonusType });
+      socket.emit('use-bonus', { roomCode: gameState.roomCode, bonusType, helperId });
     }
   };
 
@@ -793,6 +800,8 @@ export default function App() {
             onFinishReading={handleFinishReading}
             onReact={isOnlooker(gameState, currentUserId) ? handleSendEmoji : undefined}
             onUseBonus={handleUseBonus}
+            helpers={possibleHelpers(gameState)}
+            onGiveAdvice={handleGiveAdvice}
             onNextTurn={handleNextTurn}
             onSurpriseWheelDone={handleSurpriseWheelDone}
             onSpinSurpriseWheel={handleSpinSurpriseWheel}

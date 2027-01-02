@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { PredictionPad, PredictionReveal } from './Predictions';
+import { FriendPicker, friendHelpText } from './FriendHelp';
 import { TurnBackdrop } from './TurnBackdrop';
 import { AVATARS } from '../data/avatars';
 import { ActiveQuestionBonus, BonusType, GameState, Question, Player, CategoryId } from '../types';
@@ -59,7 +60,11 @@ interface QuestionModalProps {
   onFinishReading?: () => void;
   /** Fourni à ceux qui regardent : la carte couvre le bouton de réactions du plateau. */
   onReact?: (emoji: string) => void;
-  onUseBonus: (bonusType: BonusType) => void;
+  onUseBonus: (bonusType: BonusType, helperId?: string) => void;
+  /** Ceux que le joueur peut appeler à l'aide (`friendHelp.ts`). */
+  helpers?: readonly Player[];
+  /** L'ami appelé montre la réponse qu'il donnerait. */
+  onGiveAdvice?: (optionIndex: number) => void;
   onNextTurn: () => void;
   /** Fourni au seul lecteur, quand le verdict peut encore se corriger. */
   onReviseVerdict?: (isCorrect: boolean) => void;
@@ -105,6 +110,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   onFinishReading,
   onReact,
   onUseBonus,
+  helpers = [],
+  onGiveAdvice,
   onNextTurn,
   onReviseVerdict,
   onSurpriseWheelDone,
@@ -195,7 +202,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
     isCardOnTable || (isReaderMode && isIActivePlayer && readerId !== null),
   );
   // Les réponses en grandes touches ; l'énoncé, lui, reste sur la table.
-  const showsAnswerPad = isCardMasked && isCardOnTable && !isOpenFormat;
+  const isHelper = activeQuestionBonus?.type === 'help_friend' && activeQuestionBonus.helperId === currentUserId
+    && !lastAnswerResult && helpers.some(helper => helper.id === currentUserId);
+  // L'ami appelé reçoit les mêmes touches : il montre une réponse au lieu de la donner.
+  const showsAnswerPad = !isOpenFormat && ((isCardMasked && isCardOnTable) || (isHelper && !isIActivePlayer));
   const questionPlace = isTableScreenOffline
     ? `${readerPlayer.name} lit la question à voix haute.`
     : 'La question est sur la tablette.';
@@ -368,6 +378,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const fiftyFiftyCount = activePlayer.bonuses?.fifty_fifty ?? 0;
   const jokerCount = activePlayer.bonuses?.camembert_joker ?? 0;
   const otherCardCount = activePlayer.bonuses?.other_card ?? 0;
+  const friendCount = helpers.length > 0 ? activePlayer.bonuses?.help_friend ?? 0 : 0;
   const jokerArmed = activeQuestionBonus?.type === 'camembert_joker';
   // Un 50/50 ne sert qu'aux QCM (il faut au moins deux distracteurs) ; le Joker
   // vaut pour tous les formats.
@@ -377,7 +388,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   // consommer — ici elle évite d'abord de le proposer.
   const jokerCanEarn = jokerBlocked === null;
   const jokerUsable = jokerCount > 0 && jokerCanEarn;
-  const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable || otherCardCount > 0;
+  const hasUsableBonus = (isMcqFormat && fiftyFiftyCount > 0) || jokerUsable || otherCardCount > 0 || friendCount > 0;
 
   const wheelSpin = useSurpriseWheel(surpriseWheel, bonusAwardedThisTurn);
   // La roue est un rituel d'avant-question : jamais après la réponse. Sans le
@@ -561,7 +572,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               <p className="text-xl font-black leading-tight text-slate-900 dark:text-white">
                 {isIActivePlayer
                   ? isOpenFormat ? '🗣️ Répondez à voix haute' : 'Votre réponse ?'
-                  : `${activePlayer.name} réfléchit…`}
+                  : isHelper ? 'Que répondriez-vous ?' : `${activePlayer.name} réfléchit…`}
               </p>
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                 {isOpenFormat && isIActivePlayer && readerId !== null
@@ -604,9 +615,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {/* Bonus armé : un rappel discret, l'inventaire vivant désormais dans
               un popup ouvert depuis le bas de la carte. */}
           {activeQuestionBonus && !isAnswered && (
-            <div className="rounded-xl border border-pink-300/70 bg-pink-50/70 p-2 text-center text-[11px] font-black text-pink-900 dark:border-pink-800 dark:bg-pink-950/30 dark:text-pink-200">
+            <div className="rounded-xl border border-pink-300/70 bg-pink-50/70 p-2 text-center text-sm font-black text-pink-900 dark:border-pink-800 dark:bg-pink-950/30 dark:text-pink-200">
               {activeQuestionBonus.type === 'camembert_joker'
                 ? '🏅 Joker armé : une bonne réponse rapporte un emblème !'
+                : activeQuestionBonus.type === 'help_friend'
+                ? friendHelpText(activeQuestionBonus, question, allPlayers, { viewerId: isHelper ? currentUserId : undefined, hidesOption: isCardMasked && !showsAnswerPad })
                 : activeQuestionBonus.type === 'other_card'
                 ? '🔄 Autre carte : voici une nouvelle question.'
                 : '🎯 50/50 utilisé : deux mauvaises réponses ont été éliminées.'}
@@ -762,11 +775,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               carte V/F les propose) et le lecteur voit ainsi d'emblée le type de
               carte. Seule la BONNE réponse reste cachée derrière le maintien de
               « Révéler ». Masquée uniquement pour les cartes ouvertes. */}
-          {showsAnswerPad && isIActivePlayer && (
+          {showsAnswerPad && (isIActivePlayer || isHelper) && (
             <div className={`grid gap-2.5 ${isMcqFormat ? 'grid-cols-1' : 'grid-cols-2'}`}>
               {question.options.map((option, idx) => {
                 const isEliminated = hiddenOptionIndexes.includes(idx);
-                const isSelected = selectedIdx === idx;
+                const isSelected = (isHelper ? activeQuestionBonus?.advice : selectedIdx) === idx;
                 return (
                   <button
                     key={idx}
@@ -774,7 +787,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                     disabled={isEliminated}
                     aria-pressed={isSelected}
                     aria-label={isEliminated ? `Réponse ${LETTERS[idx]} éliminée` : isMcqFormat ? `Réponse ${LETTERS[idx]} : ${option}` : option}
-                    onClick={() => handleOptionClick(idx)}
+                    onClick={() => {
+                      if (!isHelper) return handleOptionClick(idx);
+                      soundManager.playClick();
+                      onGiveAdvice?.(idx);
+                    }}
                     className={`flex items-center rounded-3xl border-4 font-black transition-colors active:scale-[0.97] ${
                       isMcqFormat ? 'min-h-[clamp(4rem,11dvh,6rem)] gap-3 px-3 py-1.5 text-left text-lg leading-tight' : 'h-[clamp(5.5rem,19dvh,10rem)] justify-center text-3xl'
                     } ${
@@ -924,7 +941,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             >
               <Gift className="h-4 w-4" /> Utiliser un bonus
               <span className="rounded-full bg-pink-500 px-1.5 text-[11px] font-black text-white">
-                {(isMcqFormat ? fiftyFiftyCount : 0) + (jokerUsable ? jokerCount : 0) + otherCardCount}
+                {(isMcqFormat ? fiftyFiftyCount : 0) + (jokerUsable ? jokerCount : 0) + otherCardCount + friendCount}
               </span>
             </button>
           </div>
@@ -1100,7 +1117,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
             onClick={() => setBonusPickerOpen(false)}
           >
             <div
-              className="w-full max-w-sm space-y-2 rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900"
+              className="max-h-full w-full max-w-sm space-y-2 overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl dark:bg-slate-900"
               onClick={event => event.stopPropagation()}
             >
               <div className="flex items-center justify-between">
@@ -1141,6 +1158,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                     <span className="block text-[11px] font-semibold text-violet-700 dark:text-violet-300">Change la question, dans la même catégorie</span>
                   </span>
                 </button>
+              )}
+
+              {friendCount > 0 && (
+                <FriendPicker
+                  count={friendCount}
+                  helpers={helpers}
+                  onPick={helperId => { soundManager.playClick(); onUseBonus('help_friend', helperId); setBonusPickerOpen(false); }}
+                />
               )}
 
               {jokerUsable && (

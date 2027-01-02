@@ -104,6 +104,9 @@ export function transferSeatReferences(state: GameState, previousId: string, nex
   for (const holder of [state.activeQuestionBonus, state.lastAnswerResult, undo, undo?.activeQuestionBonus]) {
     if (holder?.playerId === previousId) holder.playerId = nextId;
   }
+  for (const bonus of [state.activeQuestionBonus, undo?.activeQuestionBonus]) {
+    if (bonus?.helperId === previousId) bonus.helperId = nextId;
+  }
 }
 
 /**
