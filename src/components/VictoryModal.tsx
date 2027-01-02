@@ -86,7 +86,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
           <h2 className="text-3xl font-black text-white">{winner.name} a gagné ! 🎉</h2>
           <p className="text-xs text-slate-400 mt-1">
-            Félicitations ! {wedgesToWin === 1 ? 'Le camembert récolté' : `Les ${wedgesToWin} camemberts récoltés`} et l&apos;épreuve centrale réussie.
+            Félicitations ! {wedgesToWin === 1 ? 'L’emblème récolté' : `Les ${wedgesToWin} emblèmes récoltés`} et l&apos;épreuve centrale réussie.
           </p>
         </div>
 
@@ -127,7 +127,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                   </div>
 
                   <div className="shrink-0 whitespace-nowrap pl-2 text-right text-xs font-semibold leading-snug">
-                    <div>{p.wedges.length}/{wedgesToWin} {wedgesToWin === 1 ? 'camembert' : 'camemberts'}</div>
+                    <div>{p.wedges.length}/{wedgesToWin} {wedgesToWin === 1 ? 'emblème' : 'emblèmes'}</div>
                     <div className="opacity-80">{p.score} pts</div>
                   </div>
                 </div>

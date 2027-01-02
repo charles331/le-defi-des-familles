@@ -214,7 +214,7 @@ Points de vigilance connus :
   ADR 0017), le pouce sur le dé. Le capteur n'est écouté que sous le pouce, et relâcher lance
   toujours : ne jamais faire dépendre un tour d'un capteur ou d'une autorisation. Safari
   **et** Chrome demandent l'accord, et l'accord ne prouve rien : seule une mesure compte.
-- Les bonus ne se dépensent pas tous au même endroit. 50/50 et Joker camembert
+- Les bonus ne se dépensent pas tous au même endroit. 50/50 et Joker emblème
   s'arment sur la carte (`useBonus`, phase `question`) ; le **Grand saut** se joue
   sur le plateau (`useLeapBonus`, phase `moving`, ADR 0008) et double le dé sans
   changer sa face. `bigLeapThisTurn` décrit *ce* déplacement, exactement comme
@@ -314,8 +314,13 @@ Points de vigilance connus :
   tombent sur le même plateau. Deux oranges et deux bleus s'y confondaient, signalé en
   partie ; `tests/categoryColors.test.ts` garde l'écart. Une case spéciale ne prend pas
   la teinte d'une catégorie voisine.
-- Une case camembert se reconnaît à son **socle doré plein** et à son porte-camemberts :
-  un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
+- Une case à emblème se reconnaît à son **socle doré plein** et à son étoile (ou à sa part de
+  camembert) : un pointillé fin ne se voyait pas d'un bout à l'autre de la table.
+- Le pion est un « ? » d'or ou un camembert, au choix de l'organisateur (`pawnStyle`, ADR 0018).
+  Tout ce qui le dessine lit `PawnStyleContext` ; un avatar, une couleur ou une catégorie de
+  plus demande son calque, et une image modifiée change de dossier (`public/pion/<n>/`).
+- À l'écran on dit **« emblème »**, jamais « camembert », hors du choix du pion. Dans le code,
+  `camembert` et `wedge` restent : des parties sont sauvegardées avec.
 - L'état public est construit par `src/server/gameStateView.ts`, qui retire la
   solution aux clients qui ne doivent pas la voir. Toute donnée sensible ajoutée à
   `GameState` doit y être filtrée.

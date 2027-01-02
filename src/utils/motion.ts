@@ -97,7 +97,7 @@ export function safeCssColor(value: unknown, fallback: string = FALLBACK_PLAYER_
   return HEX_COLOR.test(trimmed) ? trimmed.toLowerCase() : fallback;
 }
 
-function parseHex(hex: unknown): { r: number; g: number; b: number } {
+export function parseHex(hex: unknown): { r: number; g: number; b: number } {
   // Passe par `safeCssColor` : une couleur qui n'est pas une chaîne faisait
   // planter `hex.replace`, et le pion entier disparaissait avec son composant.
   const clean = safeCssColor(hex).slice(1);

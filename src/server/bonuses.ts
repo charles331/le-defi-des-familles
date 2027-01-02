@@ -46,7 +46,7 @@ export const SURPRISE_WHEEL: (BonusType | null)[] = [
  */
 export const BONUS_LOOK: Record<BonusType, { emoji: string; label: string; short: string; color: string }> = {
   [FIFTY_FIFTY_BONUS]: { emoji: '🎯', label: '50/50', short: '50/50', color: '#ec4899' },
-  [CAMEMBERT_JOKER_BONUS]: { emoji: '🧀', label: 'Joker camembert', short: 'Joker', color: '#f59e0b' },
+  [CAMEMBERT_JOKER_BONUS]: { emoji: '🏅', label: 'Joker emblème', short: 'Joker', color: '#f59e0b' },
   [BIG_LEAP_BONUS]: { emoji: '🦘', label: 'Grand saut', short: 'Saut', color: '#38bdf8' },
   [OTHER_CARD_BONUS]: { emoji: '🔄', label: 'Autre carte', short: 'Autre carte', color: '#a78bfa' },
 };

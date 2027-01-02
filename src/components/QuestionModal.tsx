@@ -600,7 +600,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
           {activeQuestionBonus && !isAnswered && (
             <div className="rounded-xl border border-pink-300/70 bg-pink-50/70 p-2 text-center text-[11px] font-black text-pink-900 dark:border-pink-800 dark:bg-pink-950/30 dark:text-pink-200">
               {activeQuestionBonus.type === 'camembert_joker'
-                ? '🧀 Joker armé : une bonne réponse rapporte un camembert !'
+                ? '🏅 Joker armé : une bonne réponse rapporte un emblème !'
                 : activeQuestionBonus.type === 'other_card'
                 ? '🔄 Autre carte : voici une nouvelle question.'
                 : '🎯 50/50 utilisé : deux mauvaises réponses ont été éliminées.'}
@@ -879,7 +879,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Sparkles className="h-4 w-4 shrink-0" />
                     <span className="min-w-0">
-                      CAMEMBERT GAGNÉ EN {CATEGORIES[lastAnswerResult.earnedWedge].name.toUpperCase()} ! 🎉
+                      EMBLÈME GAGNÉ EN {CATEGORIES[lastAnswerResult.earnedWedge].name.toUpperCase()} ! 🎉
                     </span>
                   </span>
                   <PlayerWedgeBadge wedges={[lastAnswerResult.earnedWedge]} size={30} />
@@ -950,7 +950,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               >
                 <span>
                   {lastAnswerResult?.earnedWedge
-                    ? 'Camembert gagné ! Joueur suivant ➡️'
+                    ? 'Emblème gagné ! Joueur suivant ➡️'
                     : lastAnswerResult?.isCorrect
                       ? 'Super ! Relancer le dé 🎲'
                       : 'Passer au Joueur Suivant ➡️'}
@@ -1145,8 +1145,8 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                 >
                   <span className="text-2xl">🧀</span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-black text-amber-900 dark:text-amber-100">Joker camembert × {jokerCount}</span>
-                    <span className="block text-[11px] font-semibold text-amber-700 dark:text-amber-300">Une bonne réponse rapporte un camembert, où que tu sois</span>
+                    <span className="block text-sm font-black text-amber-900 dark:text-amber-100">Joker emblème × {jokerCount}</span>
+                    <span className="block text-[11px] font-semibold text-amber-700 dark:text-amber-300">Une bonne réponse rapporte un emblème, où que tu sois</span>
                   </span>
                 </button>
               )}
@@ -1158,14 +1158,14 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   <span className="text-2xl grayscale">🧀</span>
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-slate-700 dark:text-slate-200">
-                      Joker camembert × {jokerCount}
+                      Joker emblème × {jokerCount}
                     </span>
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       {jokerBlocked === 'all_wedges'
-                        ? 'Vous avez déjà tous vos camemberts : il ne rapporterait rien.'
+                        ? 'Vous avez déjà tous vos emblèmes : il ne rapporterait rien.'
                         : jokerBlocked === 'wedge_tile'
-                        ? 'Cette case donne déjà un camembert. Gardez-le pour une autre.'
-                        : 'Vous avez déjà le camembert de cette catégorie. Il servira sur une autre case.'}
+                        ? 'Cette case donne déjà un emblème. Gardez-le pour une autre.'
+                        : 'Vous avez déjà l’emblème de cette catégorie. Il servira sur une autre case.'}
                     </span>
                   </span>
                 </div>

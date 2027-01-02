@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { BoardTile, CategoryId, Player } from '../types';
 import { CATEGORIES } from '../data/categories';
 import { AVATARS } from '../data/avatars';
+import { PawnStyleContext } from './pawnStyle';
+import { QuestionPawn } from './QuestionPawn';
 import { resolveTilePath } from '../data/boards';
 import { soundManager } from '../utils/sound';
 import { EASE_OUT_SOFT, EASE_SPRING, PAWN_STEP_MS, safeCssColor, shade, tint, withAlpha } from '../utils/motion';
@@ -69,6 +71,7 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   isFaded = false,
   wedgeOrder = PAWN_WEDGE_ORDER
 }) => {
+  const { style, target } = useContext(PawnStyleContext);
   const [travelPath, setTravelPath] = useState<BoardTile[] | null>(null);
   const [impact, setImpact] = useState(false);
   const [wedgeFlash, setWedgeFlash] = useState(false);
@@ -327,7 +330,30 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
           animate={{ scale: impact ? [1, 1.13, 1] : 1 }}
           transition={{ duration: 0.45, ease: EASE_SPRING }}
         >
-          {/* The token itself: an extruded disc seen in three-quarter view */}
+          {/* The token itself: the golden "?", or an extruded disc seen in three-quarter view */}
+          {style === 'question' ? (
+            /* L'image porte déjà son relief : la pencher encore la déformerait. Son pied
+               touche le sol au même point que l'ombre, à 96 % de sa hauteur. */
+            <div className="absolute" style={{ left: -size * 0.318, top: groundY - size * 1.53, width: size * 1.636, height: size * 1.636 }}>
+              <QuestionPawn
+                color={pawnColor}
+                avatarId={avatar.id}
+                wedges={player.wedges}
+                categories={wedgeOrder}
+                isComplete={player.wedges.length >= target}
+              />
+              {/* Emblem won: golden burst around the pawn */}
+              {wedgeFlash && (
+                <motion.div
+                  className="pointer-events-none absolute rounded-full border-2 border-amber-300"
+                  style={{ inset: '8% 18% 30%' }}
+                  initial={{ scale: 0.7, opacity: 1 }}
+                  animate={{ scale: 1.5, opacity: 0 }}
+                  transition={{ duration: 1.1, ease: 'easeOut', repeat: 1 }}
+                />
+              )}
+            </div>
+          ) : (
           <div
             style={{
               position: 'absolute',
@@ -413,12 +439,13 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
               />
             )}
           </div>
+          )}
 
           {/* "It is my turn" caret above the token */}
           {isActive && (
             <div
               className="absolute flex flex-col items-center"
-              style={{ left: 0, right: 0, top: -size * 0.26 }}
+              style={{ left: 0, right: 0, top: style === 'question' ? groundY - size * 1.74 : -size * 0.26 }}
             >
               <div
                 className="rounded-full px-1.5 py-0.5 font-black text-slate-950 shadow-lg"

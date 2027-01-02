@@ -49,7 +49,7 @@ export const VerdictBanner: React.FC<VerdictBannerProps> = ({ player, result, ca
       {wedge && (
         <div className="flex items-center gap-3 rounded-2xl bg-amber-400 p-3 text-slate-950">
           <PlayerWedgeBadge wedges={player.wedges} size={56} categories={categories} />
-          <p className="min-w-0 text-2xl font-black leading-tight">Camembert {CATEGORIES[wedge].name} gagné !</p>
+          <p className="min-w-0 text-2xl font-black leading-tight">Emblème {CATEGORIES[wedge].name} gagné !</p>
         </div>
       )}
     </motion.div>

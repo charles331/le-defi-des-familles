@@ -18,6 +18,8 @@ import { canPredict, predictionsCloseAt, isOnlooker } from './server/predictions
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
+import { PawnStyleContext } from './components/pawnStyle';
+import { DEFAULT_PAWN_STYLE } from './config/gameSettings';
 import { LiveCameraStatusBar } from './components/LiveSpotlight';
 import { LastQuestionRecap } from './components/LastQuestionRecap';
 import { cardReaderId, isCardReadAloud } from './server/turnRoles';
@@ -589,10 +591,16 @@ export default function App() {
 
   const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
 
+  const pawnStyle = {
+    style: gameState.settings.pawnStyle ?? DEFAULT_PAWN_STYLE,
+    target: gameState.settings.wedgesToWin || 6,
+  };
+
   // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
   // recouvrent, et aucune commande de jeu n'y est montée.
   if (isTableScreen) {
     return (
+      <PawnStyleContext.Provider value={pawnStyle}>
       <div className="isolate flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100 select-none">
         <TurnBackdrop player={activePlayer} />
         {seatRequestLayer}
@@ -629,6 +637,7 @@ export default function App() {
         </React.Suspense>
         <LiveChat emojiEvent={emojiEvent} isOverCard isSeenFromAfar />
       </div>
+      </PawnStyleContext.Provider>
     );
   }
 
@@ -643,6 +652,7 @@ export default function App() {
   const readAloud = isCardReadAloud(gameState.settings);
 
   const gameContent = (
+    <PawnStyleContext.Provider value={pawnStyle}>
     <div className="isolate min-h-dvh bg-slate-950 text-slate-100 flex flex-col justify-between select-none">
       <TurnBackdrop player={activePlayer} />
       {seatRequestLayer}
@@ -815,6 +825,7 @@ export default function App() {
         isOverCard={gameState.phase === 'evaluating' || (gameState.phase === 'question' && isOnlooker(gameState, currentUserId))}
       />
     </div>
+    </PawnStyleContext.Provider>
   );
 
   // Camera/WebRTC code is a sizeable optional feature. The normal game never

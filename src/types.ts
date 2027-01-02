@@ -127,6 +127,9 @@ export interface BoardConfig {
   layout?: 'radial' | 'grid';
 }
 
+/** L'objet que chacun remplit : le « ? » d'or, ou le camembert d'origine. */
+export type PawnStyle = 'question' | 'camembert';
+
 export interface GameSettings {
   roomCode: string;
   boardType: BoardType;
@@ -148,6 +151,8 @@ export interface GameSettings {
   enableLiveCamera?: boolean; // Live camera & mic spotlight during question turn
   /** Variante facultative : les cases Surprise donnent des bonus à conserver. */
   enableBonuses?: boolean;
+  /** Le pion de toute la table, choisi par l'organisateur. */
+  pawnStyle?: PawnStyle;
 }
 
 export interface ActiveQuestionBonus {

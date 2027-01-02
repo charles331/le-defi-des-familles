@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { PREDICTION_STREAK_GOAL } from '../server/predictions';
@@ -7,6 +7,8 @@ import { buildBoard, resolveBoardCategories, resolveTilePath } from '../data/boa
 import { CATEGORIES } from '../data/categories';
 import { AVATARS } from '../data/avatars';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
+import { CATEGORY_ICONS } from './categoryIcons';
+import { PawnStyleContext } from './pawnStyle';
 import { PlayerPawn3D } from './PlayerPawn3D';
 import { Dice3D } from './Dice3D';
 import {
@@ -57,17 +59,6 @@ interface GameCanvasBoardProps {
  * secteurs colorés du fond, les parts du médaillon central et la légende — et le
  * moindre écart entre elles et les cases se voit immédiatement.
  */
-
-const CATEGORY_ICONS: Record<CategoryId, React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>> = {
-  histoire: Landmark,
-  geographie: Globe,
-  cinema: Film,
-  sciences: Microscope,
-  art: Palette,
-  sports: Trophy,
-  popculture: Music,
-  gastronomie: Utensils
-};
 
 /**
  * Les couches du plateau, dans l'ordre où elles se recouvrent.
@@ -321,16 +312,25 @@ function qgBadgeSpot(tile: { x: number; y: number }, radius: number, isGrid: boo
 }
 
 /**
- * Le porte-camemberts des joueurs, avec la part de cette case remplie : le même
- * dessin que dans les scores dit ce que la case rapporte.
+ * Ce que rapporte une case au bord doré. Avec le camembert, la part remplie du porte-camemberts ;
+ * avec le « ? », une étoile : l'emblème à gagner est déjà dessiné, en grand, sur la case.
  */
-const CamembertBadge: React.FC<{ x: number; y: number; color: string }> = ({ x, y, color }) => (
-  <g transform={`translate(${x}, ${y})`}>
-    <circle r="22" fill="#050B18" stroke="#FFFFFF" strokeWidth="3" />
-    <path d="M 0 0 L 0 -17 A 17 17 0 0 1 14.7 8.5 Z" fill={color} stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
-    <path d="M 0 0 L 14.7 8.5 M 0 0 L -14.7 8.5 M 0 0 L -14.7 -8.5 M 0 0 L 0 17" stroke="#64748B" strokeWidth="2" />
-  </g>
-);
+const PrizeBadge: React.FC<{ x: number; y: number; color: string }> = ({ x, y, color }) => {
+  const { style } = useContext(PawnStyleContext);
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      <circle r="22" fill="#050B18" stroke="#FFFFFF" strokeWidth="3" />
+      {style === 'question' ? (
+        <path d="M0 -15L4.4 -5.5L14.5 -4.6L6.9 2.2L9.2 12.2L0 6.9L-9.2 12.2L-6.9 2.2L-14.5 -4.6L-4.4 -5.5Z" fill="#FDE047" />
+      ) : (
+        <>
+          <path d="M 0 0 L 0 -17 A 17 17 0 0 1 14.7 8.5 Z" fill={color} stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M 0 0 L 14.7 8.5 M 0 0 L -14.7 8.5 M 0 0 L -14.7 -8.5 M 0 0 L 0 17" stroke="#64748B" strokeWidth="2" />
+        </>
+      )}
+    </g>
+  );
+};
 
 const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   gameState,
@@ -432,7 +432,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     if (tile.type === 'reroll') return 'Case Re-lance (Rejouer)';
     if (tile.type === 'surprise') return 'Case Surprise (Joker)';
     const category = tile.categoryId ? CATEGORIES[tile.categoryId]?.name : null;
-    return `${category || tile.label}${tile.type === 'camembert' || tile.isCamembert ? ' · 🏆 Q.G. Camembert' : ''}`;
+    return `${category || tile.label}${tile.type === 'camembert' || tile.isCamembert ? ' · 🏆 Q.G. Emblème' : ''}`;
   };
 
   // ------------------------------------------------------------- measurements
@@ -896,7 +896,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                           {tileShortLabel(tile)}
                         </span>
                         {(tile.type === 'camembert' || tile.isCamembert) && (
-                          <span className="block text-[10px] font-bold text-amber-300">🍰 Gagnez un camembert</span>
+                          <span className="block text-[10px] font-bold text-amber-300">⭐ Gagnez un emblème</span>
                         )}
                         {tile.type === 'reroll' && (
                           <span className="block text-[10px] font-bold text-cyan-300">Rejouez aussitôt</span>
@@ -1045,7 +1045,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   </g>
 
                   {isCamembert && (
-                    <CamembertBadge {...qgBadgeSpot(tile, radius, boardConfig.layout === 'grid')} color={color} />
+                    <PrizeBadge {...qgBadgeSpot(tile, radius, boardConfig.layout === 'grid')} color={color} />
                   )}
                 </g>
               );
@@ -1359,7 +1359,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     {player.id === effectiveUserId && <span className="text-amber-400"> · vous</span>}
                   </div>
                   <div className="text-[10px] font-medium text-slate-400">
-                    {player.wedges.length}/{target} camemberts
+                    {player.wedges.length}/{target} emblèmes
                     {gameState.settings.enableBonuses && BONUS_ROSTER.filter(type => (player.bonuses?.[type] ?? 0) > 0).map(type => (
                       <span key={type} className="ml-1.5 font-bold" style={{ color: BONUS_LOOK[type].color }}>
                         · {BONUS_LOOK[type].emoji} {BONUS_LOOK[type].short} × {player.bonuses?.[type]}
@@ -1382,9 +1382,9 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       <div className="no-scrollbar z-10 flex w-full items-center gap-1.5 overflow-x-auto pb-0.5 text-[11px] font-bold">
         <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-yellow-400/70 bg-slate-900 px-2 py-1">
           <svg viewBox="-24 -24 48 48" className="h-5 w-5" aria-hidden="true">
-            <CamembertBadge x={0} y={0} color="#EF4444" />
+            <PrizeBadge x={0} y={0} color="#EF4444" />
           </svg>
-          <span className="whitespace-nowrap text-yellow-300">Bord doré : camembert à gagner</span>
+          <span className="whitespace-nowrap text-yellow-300">Bord doré : emblème à gagner</span>
         </div>
         {boardCategories.map(categoryId => {
           const category = CATEGORIES[categoryId];

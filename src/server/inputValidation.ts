@@ -20,6 +20,7 @@ import { AVATARS, PLAYER_COLORS } from '../data/avatars';
 import { BOARD_CATEGORY_COUNT, DEFAULT_BOARD_CATEGORIES } from '../data/boards';
 import {
   DEFAULT_BONUS_MODE,
+  DEFAULT_PAWN_STYLE,
   DEFAULT_QUESTION_TIMER_SECONDS,
   DEFAULT_READER_MODE,
 } from '../config/gameSettings';
@@ -354,6 +355,9 @@ export function sanitizeSettings(raw: unknown): Partial<GameSettings> {
     && patch.wedgesToWin <= BOARD_CATEGORY_COUNT) {
     clean.wedgesToWin = patch.wedgesToWin;
   }
+  if (patch.pawnStyle === 'question' || patch.pawnStyle === 'camembert') {
+    clean.pawnStyle = patch.pawnStyle;
+  }
   if (Array.isArray(patch.customThemePackNames)) {
     clean.customThemePackNames = sanitizeThemeNames(patch.customThemePackNames, MAX_ACTIVE_THEME_NAMES);
   }
@@ -383,6 +387,7 @@ export function defaultSettings(roomCode: string, isLocalMode: boolean): GameSet
     isReaderMode: DEFAULT_READER_MODE,
     enableLiveCamera: false,
     enableBonuses: DEFAULT_BONUS_MODE,
+    pawnStyle: DEFAULT_PAWN_STYLE,
   };
 }
 

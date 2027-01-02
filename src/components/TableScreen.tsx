@@ -180,7 +180,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                 {AVATARS.find(a => a.id === activePlayer.avatarId)?.emoji || '🦁'}
               </span>
               <div className="min-w-0">
-                <h2 className="truncate text-3xl font-black text-white">{activePlayer.name}</h2>
+                {/* « Christelle » s'affichait « Chris… » : un prénom long rétrécit avant d'être coupé. */}
+                <h2 className={`truncate font-black text-white ${activePlayer.name.length > 8 ? 'text-lg' : activePlayer.name.length > 6 ? 'text-2xl' : 'text-3xl'}`}>{activePlayer.name}</h2>
                 <p className="text-base font-bold text-amber-300">
                   {!activePlayer.isConnected
                     ? 'a perdu la connexion, on l’attend…'
@@ -332,7 +333,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
         {gameState.activeQuestionBonus && !result && (
           <p className="rounded-xl bg-pink-500/20 px-3 py-2 text-lg font-black text-pink-100">
             {gameState.activeQuestionBonus.type === 'camembert_joker'
-              ? '🧀 Joker ! Une bonne réponse rapporte un camembert'
+              ? '🏅 Joker ! Une bonne réponse rapporte un emblème'
               : gameState.activeQuestionBonus.type === 'other_card'
               ? '🔄 Autre carte ! Voici une nouvelle question'
               : '🎯 50/50 ! Deux mauvaises réponses en moins'}

@@ -41,8 +41,8 @@ export function normalizeSeatName(name: string): string {
  */
 export function describeRecoveredSeat(name: string, wedgeCount: number): string {
   if (wedgeCount === 0) return `${name} a retrouvé sa place.`;
-  if (wedgeCount === 1) return `${name} a retrouvé sa place et son camembert.`;
-  return `${name} a retrouvé sa place et ses ${wedgeCount} camemberts.`;
+  if (wedgeCount === 1) return `${name} a retrouvé sa place et son emblème.`;
+  return `${name} a retrouvé sa place et ses ${wedgeCount} emblèmes.`;
 }
 
 /**
