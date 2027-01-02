@@ -77,8 +77,10 @@ export const CorrectCelebration: React.FC<{
   celebration: Celebration;
   categories: CategoryId[];
   wedgesToWin: number;
+  /** Où mènent tous les emblèmes : le centre, ou la Dernière Manche des six villes. */
+  goal?: string;
   onDone: () => void;
-}> = ({ celebration, categories, wedgesToWin, onDone }) => {
+}> = ({ celebration, categories, wedgesToWin, goal = 'Direction le centre', onDone }) => {
   const { player, wedge, isVictory = false } = celebration;
   const { style } = useContext(PawnStyleContext);
   /** L'emblème est serti : il passe de la fête au pion, qui s'allume s'il est complet. */
@@ -242,7 +244,7 @@ export const CorrectCelebration: React.FC<{
         </p>
         {wedge && (
           <p className={`mt-[1vmin] text-[5vmin] ${hasAll ? 'text-amber-300' : ''}`}>
-            {hasAll ? `${player.name} a tout ! Direction le centre` : `${player.name} · ${Math.min(player.wedges.length, wedgesToWin)}/${wedgesToWin}`}
+            {hasAll ? `${player.name} a tout ! ${goal}` : `${player.name} · ${Math.min(player.wedges.length, wedgesToWin)}/${wedgesToWin}`}
           </p>
         )}
       </motion.div>

@@ -57,8 +57,11 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   // La victoire se joue au centre, pas aux points : un autre joueur peut avoir autant
   // d'emblèmes et un meilleur score, et recevait la médaille d'or à sa place.
+  const livesOf = (id: string) => gameState.finale?.entries.find(entry => entry.playerId === id)?.lives ?? 0;
   const sortedPlayers = [...gameState.players].sort((a, b) => {
     if ((a.id === winner?.id) !== (b.id === winner?.id)) return a.id === winner?.id ? -1 : 1;
+    const livesGap = livesOf(b.id) - livesOf(a.id);
+    if (livesGap !== 0) return livesGap;
     if (b.wedges.length !== a.wedges.length) {
       return b.wedges.length - a.wedges.length;
     }
@@ -88,7 +91,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </div>
           <h2 className="text-3xl font-black text-white">{winner.name} a gagné ! 🎉</h2>
           <p className="text-xs text-slate-400 mt-1">
-            Félicitations ! {wedgesToWin === 1 ? 'L’emblème récolté' : `Les ${wedgesToWin} emblèmes récoltés`} et l&apos;épreuve centrale réussie.
+            Félicitations ! {gameState.finale ? 'La Dernière Manche est remportée.' : gameState.settings.boardType === 'cities' ? 'Tous les emblèmes sont récoltés.' : <>{wedgesToWin === 1 ? 'L’emblème récolté' : `Les ${wedgesToWin} emblèmes récoltés`} et l&apos;épreuve centrale réussie.</>}
           </p>
         </div>
 

@@ -19,6 +19,12 @@ export function toDeviceClock(state: GameState, now = Date.now()): GameState {
   return {
     ...state,
     questionStartTime: state.questionStartTime == null ? state.questionStartTime : state.questionStartTime + offsetMs,
+    finale: state.finale && {
+      ...state.finale,
+      entries: state.finale.entries.map(entry => (
+        entry.startedAt === null ? entry : { ...entry, startedAt: entry.startedAt + offsetMs! }
+      )),
+    },
     pausedAt: state.pausedAt == null ? state.pausedAt : state.pausedAt + offsetMs,
   };
 }

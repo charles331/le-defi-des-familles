@@ -32,6 +32,8 @@ interface PlayerPawn3DProps {
   tiles: BoardTile[];
   /** Rendered size of the (square) board in CSS pixels. */
   boardPx: number;
+  /** Le côté du plateau qui donne sa taille au pion, quand le plateau n'est pas carré. */
+  scalePx?: number;
   isActive: boolean;
   isSelf: boolean;
   diceValue: number | null;
@@ -63,6 +65,7 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   player,
   tiles,
   boardPx,
+  scalePx = boardPx,
   isActive,
   isSelf,
   diceValue,
@@ -92,7 +95,7 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   // A pawn is sized relative to the board so it stays proportionate at every
   // breakpoint, with a floor that keeps the avatar readable on small phones.
   // Le plafond n'est atteint que par la tablette : ailleurs le plateau s'arrête à 680.
-  const roomyPawn = Math.max(30, Math.min(84, boardPx * 0.1));
+  const roomyPawn = Math.max(30, Math.min(84, scalePx * 0.1));
   const basePawn = crowdedRow === null ? roomyPawn : roomyPawn * 0.72;
   const size = isActive ? basePawn * 1.08 : basePawn;
 
@@ -103,7 +106,7 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   const thickness = Math.max(1.8, size * 0.07);
   // Four extrusion slices are enough at phone scale. Larger boards retain a
   // little more depth without paying for ten transformed/filter layers per pawn.
-  const layerCount = boardPx < 520 ? 4 : 7;
+  const layerCount = scalePx < 520 ? 4 : 7;
 
   const toPx = (value: number) => (value / 1000) * boardPx;
   // Pawns sharing a tile fan out sideways, with a slight depth stagger so the

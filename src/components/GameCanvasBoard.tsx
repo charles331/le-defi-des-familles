@@ -1,9 +1,13 @@
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
+import { isOpenCity } from '../server/gameEngine';
 import { PREDICTION_STREAK_GOAL } from '../server/predictions';
 import { GameState, BoardTile, BonusType, CategoryId, BoardConfig } from '../types';
 import { buildBoard, resolveBoardCategories, resolveTilePath } from '../data/boards';
+import { CitiesView, placeCitiesTiles } from '../data/citiesBoard';
+import { CITIES_ART } from '../data/citiesLayout';
+import { CitiesTiles, CITY_COLOR } from './CitiesTiles';
 import { CATEGORIES } from '../data/categories';
 import { AVATARS } from '../data/avatars';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
@@ -33,7 +37,7 @@ import { soundManager } from '../utils/sound';
 import { useFlipAccess } from '../utils/phoneFlip';
 import { knowsThrow, rememberThrow } from '../utils/throwTips';
 import { PourDie } from './PourDie';
-import { DICE_REST, describeFlight, flightToPixels } from '../server/diceThrow';
+import { DICE_REST, DiceTable, describeFlight, flightToPixels } from '../server/diceThrow';
 import { isCardReadAloud } from '../server/turnRoles';
 import { EASE_OUT_SOFT, readableInk, useMediaQuery, usePrefersReducedMotion, withAlpha } from '../utils/motion';
 
@@ -81,6 +85,12 @@ const BOARD_LAYER = {
   gate: 400,
 } as const;
 
+/** Le dé des six villes attend dans le pré du bas, entre deux villes : ni case ni étoile dessous. */
+const CITIES_DICE_REST: Record<CitiesView, { x: number; y: number }> = {
+  portrait: { x: 500, y: 926 },
+  paysage: { x: 325, y: 906 },
+};
+
 const SPECIAL_TILES = {
   // Ni bleu, ni glacier : ces teintes-là sont des catégories.
   reroll: { color: '#94A3B8', label: 'Re-lance', icon: RefreshCw },
@@ -92,6 +102,7 @@ function tileColor(tile: BoardTile): string {
   if (tile.type === 'reroll') return SPECIAL_TILES.reroll.color;
   if (tile.type === 'surprise') return SPECIAL_TILES.surprise.color;
   if (tile.type === 'hub') return SPECIAL_TILES.hub.color;
+  if (tile.type === 'city') return CITY_COLOR;
   return tile.categoryId ? CATEGORIES[tile.categoryId].color : '#475569';
 }
 
@@ -106,6 +117,7 @@ function tileShortLabel(tile: BoardTile): string {
   if (tile.type === 'hub') return 'Centre · Victoire';
   if (tile.type === 'reroll') return 'Re-lance';
   if (tile.type === 'surprise') return 'Surprise';
+  if (tile.type === 'city') return 'Une ville';
   const category = tile.categoryId ? CATEGORIES[tile.categoryId].name : tile.label;
   return tile.type === 'camembert' || tile.isCamembert ? `Q.G. ${category}` : category;
 }
@@ -391,7 +403,20 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     () => buildBoard(gameState.settings.boardType, boardCategories),
     [gameState.settings.boardType, boardCategories],
   );
-  const tiles = boardConfig.tiles;
+  const isRadial = boardConfig.layout === 'radial';
+  const isCities = boardConfig.layout === 'cities';
+  // Debout sur un téléphone, couché sur la tablette et l'ordinateur : même plateau, deux dessins.
+  const isWide = useMediaQuery(isTableScreen ? '(orientation: landscape)' : '(min-width: 900px)');
+  const view: CitiesView = isWide ? 'paysage' : 'portrait';
+  const ratio = isCities ? CITIES_ART.views[view].ratio : 1;
+  const tiles = useMemo(
+    () => (isCities ? placeCitiesTiles(boardConfig.tiles, view) : boardConfig.tiles),
+    [boardConfig, isCities, view],
+  );
+  const diceTable = useMemo<DiceTable>(
+    () => ({ rest: isCities ? CITIES_DICE_REST[view] : DICE_REST, ratio }),
+    [isCities, view, ratio],
+  );
 
   /**
    * Le dé roule encore, ou son résultat s'affiche en grand au centre.
@@ -432,6 +457,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     if (tile.type === 'hub') return 'Centre du plateau (Victoire)';
     if (tile.type === 'reroll') return 'Case Re-lance (Rejouer)';
     if (tile.type === 'surprise') return 'Case Surprise';
+    if (tile.type === 'city') return 'Une ville';
     const category = tile.categoryId ? CATEGORIES[tile.categoryId]?.name : null;
     return `${category || tile.label}${tile.type === 'camembert' || tile.isCamembert ? ' · 🏆 Q.G. Emblème' : ''}`;
   };
@@ -617,22 +643,27 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     autoFocus
     && !isTableScreen
     && isCompact
-    && boardConfig.layout !== 'grid'
+    && isRadial
     && !(gameState.phase === 'rolling' || isRevealingRoll);
   // Sur la tablette, le plateau rogne son bord de feutrine : au-delà de l'anneau de
   // couleur, il n'y a rien à lire, et chaque pixel compte vu d'un mètre.
-  const camera = isTableScreen && boardConfig.layout !== 'grid'
+  const camera = isTableScreen && isRadial
     ? { scale: 1.055, x: '0%', y: '0%' }
     : computeCamera(focusPoints, cameraEnabled, isChoosing ? 1.7 : 1.45);
   // Les cases y sont aussi plus larges, jusqu'à se toucher presque : leur écart
   // est de 95 sur la roue. La grille, plus serrée, garde les siennes.
-  const hasWideTiles = isTableScreen && boardConfig.layout !== 'grid';
+  const hasWideTiles = isTableScreen && isRadial;
+  // La taille des choses suit le petit côté du plateau : sur la roue, les deux se valent.
+  const scalePx = ratio > 1 ? boardPx / ratio : boardPx;
+  const unit = ratio > 1 ? 1 / ratio : 1;
+  const isOpen = (tile: BoardTile) => isOpenCity(tile, activePlayer?.wonCities);
+  const markerRadius = (tile: BoardTile) => unit * (tile.type === 'city' ? 78 : 50);
   const tileRadius = (isQg: boolean) => (hasWideTiles ? (isQg ? 50 : 38) : isQg ? (boardConfig.layout === 'grid' ? 44 : 48) : 33);
 
   // ---------------------------------------------------------------- le dé
   // Exactement l'échelle des pions (`basePawn`) : c'est la condition pour qu'on
   // ne voie aucune différence de traitement entre le dé et eux.
-  const diePx = Math.max(30, Math.min(isTableScreen ? 90 : 68, boardPx * 0.1));
+  const diePx = Math.max(30, Math.min(isTableScreen ? 90 : 68, scalePx * 0.1));
   const dieBoxPx = diePx * 1.6;
   // Mais un cube de la taille d'un pion écrase le plateau une fois posé au
   // milieu d'eux : « quand il descend sur le plateau, j'aimerais qu'il soit plus
@@ -659,7 +690,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   const flight = useMemo(() => {
     if (!gameState.diceThrow || boardPx <= 0 || gameState.phase === 'rolling') return null;
     const { power, angle, seed } = gameState.diceThrow;
-    return flightToPixels(describeFlight(power, angle, seed), boardPx, diePx);
+    return flightToPixels(describeFlight(power, angle, seed, diceTable), boardPx, diePx, boardPx / ratio);
   }, [
     gameState.diceThrow?.seed,
     gameState.diceThrow?.power,
@@ -667,6 +698,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     gameState.phase,
     boardPx,
     diePx,
+    diceTable,
   ]);
 
   // L'effet qui ouvre la culbute a besoin de sa durée sans dépendre du parcours :
@@ -729,6 +761,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     if (showingResultPause !== null) return `Le dé s’arrête sur ${showingResultPause}`;
     if (gameState.phase === 'rolling') return isMyTurn ? 'Lancez le dé pour avancer' : 'En attente du lancer…';
     if (gameState.phase === 'moving') return isMyTurn ? 'Choisissez votre case d’arrivée' : 'Choix de la destination…';
+    if (gameState.phase === 'city') return isMyTurn ? 'Choisissez votre catégorie' : 'Choix de la catégorie…';
     if (gameState.phase === 'question') return 'Question en cours';
     if (gameState.phase === 'evaluating') return 'Résultat de la réponse';
     return '';
@@ -790,7 +823,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             )}
           </AnimatePresence>
 
-          {isCompact && boardConfig.layout !== 'grid' && (
+          {isCompact && isRadial && (
             <button
               type="button"
               onClick={() => {
@@ -910,6 +943,11 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                         {tile.type === 'reroll' && (
                           <span className="block text-[10px] font-bold text-cyan-300">Rejouez aussitôt</span>
                         )}
+                        {tile.type === 'city' && (
+                          <span className="block text-[10px] font-bold text-amber-300">
+                            {isOpen(tile) ? '⭐ Gagnez un emblème au choix' : 'Votre fanion y flotte déjà'}
+                          </span>
+                        )}
                         {tile.type === 'hub' && (
                           <span className="block text-[10px] font-bold text-amber-300">Question finale</span>
                         )}
@@ -945,18 +983,33 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
       {/* ---------------------------------------------------------- board stage */}
       <div
         ref={boardBoxRef}
-        className={`relative z-10 aspect-square w-full overflow-hidden rounded-[28px] ${isTableScreen ? '' : 'max-w-[680px]'}`}
+        className={`relative z-10 w-full overflow-hidden ${isCities ? '' : 'rounded-[28px]'} ${isTableScreen || isCities ? '' : 'max-w-[680px]'}`}
+        style={{
+          aspectRatio: ratio,
+          // Debout, le plateau tient dans l'écran : le dé attend tout en bas.
+          ...(isCities && !isTableScreen
+            ? { maxWidth: `max(300px, calc((100dvh - ${isWide ? 250 : 180}px) * ${ratio}))` }
+            : {}),
+        }}
       >
         <motion.div
           className="absolute inset-0 origin-center"
           animate={camera}
           transition={{ duration: reducedMotion ? 0 : 0.7, ease: EASE_OUT_SOFT }}
         >
+          {isCities && (
+            <img
+              src={`${CITIES_ART.folder}/fond-${view}.webp`}
+              alt=""
+              draggable={false}
+              className="pointer-events-none absolute inset-0 h-full w-full select-none"
+            />
+          )}
           <svg
-            viewBox="0 0 1000 1000"
+            viewBox={`0 0 1000 ${1000 / ratio}`}
             className="absolute inset-0 h-full w-full"
             // Grossi, le bord de feutrine sortait du cadre et se coupait à plat.
-            style={isTableScreen && boardConfig.layout !== 'grid' ? { clipPath: 'circle(47.3%)' } : undefined}
+            style={isTableScreen && isRadial ? { clipPath: 'circle(47.3%)' } : undefined}
             role="presentation"
           >
             <defs>
@@ -985,7 +1038,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               </marker>
             </defs>
 
-            <BoardBackdrop config={boardConfig} categories={boardCategories} />
+            {!isCities && <BoardBackdrop config={boardConfig} categories={boardCategories} />}
 
             {/* Glow bed of the previewed trajectory, under the tiles */}
             {previewPath && (
@@ -993,14 +1046,22 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                 d={smoothPath(previewPath)}
                 fill="none"
                 stroke={withAlpha(tileColor(previewPath[previewPath.length - 1]), 0.55)}
-                strokeWidth="30"
+                strokeWidth={30 * unit}
                 strokeLinecap="round"
               />
             )}
 
             {/* ------------------------------------------------------ board tiles */}
-            {tiles.map(tile => {
-              if (tile.type === 'hub' && boardConfig.layout !== 'grid') return null;
+            {isCities && (
+              <CitiesTiles
+                tiles={tiles}
+                side={CITIES_ART.views[view].tile * 1000 * unit}
+                players={gameState.players}
+                lit={isChoosing ? gameState.possibleMoves : null}
+              />
+            )}
+            {!isCities && tiles.map(tile => {
+              if (tile.type === 'hub' && isRadial) return null;
 
               const isCamembert = tile.type === 'camembert' || tile.isCamembert;
               const radius = tileRadius(Boolean(isCamembert));
@@ -1016,7 +1077,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                         rejoint le bord du plateau, et non plus un fin pointillé que
                         rien ne distinguait d'un décor. Tout est fixe, pour ne pas
                         redessiner le plateau sans cesse sur un téléphone. */}
-                    {isCamembert && boardConfig.layout !== 'grid' && (
+                    {isCamembert && isRadial && (
                       <path d={qgPadPath(tile)} fill="#FACC15" stroke="#050B18" strokeWidth="4" strokeLinejoin="round" />
                     )}
                     {isCamembert && <circle cx={tile.x} cy={tile.y} r={radius + 7} fill="#FACC15" stroke="#050B18" strokeWidth="3" />}
@@ -1068,7 +1129,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   d={smoothPath(previewPath)}
                   fill="none"
                   stroke="#0B1120"
-                  strokeWidth="13"
+                  strokeWidth={13 * unit}
                   strokeLinecap="round"
                   opacity="0.55"
                 />
@@ -1076,9 +1137,9 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                   d={smoothPath(previewPath)}
                   fill="none"
                   stroke="#FDE047"
-                  strokeWidth="9"
+                  strokeWidth={9 * unit}
                   strokeLinecap="round"
-                  strokeDasharray="14 16"
+                  strokeDasharray={`${14 * unit} ${16 * unit}`}
                   markerEnd="url(#pathArrow)"
                 />
                 {previewPath.slice(1, -1).map((tile, index) => (
@@ -1086,7 +1147,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     key={`preview_step_${tile.id}_${index}`}
                     cx={tile.x}
                     cy={tile.y}
-                    r="10"
+                    r={10 * unit}
                     fill="#FDE047"
                     stroke="#0B1120"
                     strokeWidth="3"
@@ -1100,7 +1161,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               possibleDestinationTiles.map((tile, index) => {
                 const color = tileColor(tile);
                 const isPreview = previewTargetId === tile.id;
-                const radius = tile.type === 'hub' ? 60 : tileRadius(Boolean(tile.type === 'camembert' || tile.isCamembert));
+                const radius = isCities ? markerRadius(tile) : tile.type === 'hub' ? 60 : tileRadius(Boolean(tile.type === 'camembert' || tile.isCamembert));
 
                 return (
                   <g
@@ -1119,8 +1180,19 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     }}
                   >
                     {/* Generous invisible tap target */}
-                    <circle cx={tile.x} cy={tile.y} r={radius + 26} fill="transparent" />
+                    <circle cx={tile.x} cy={tile.y} r={radius + (isCities ? 8 * unit : 26)} fill="transparent" />
 
+                    {isCities ? (
+                      <ellipse
+                        cx={tile.x}
+                        cy={tile.y}
+                        rx={radius + 6 * unit}
+                        ry={(radius + 6 * unit) * 0.84}
+                        fill={withAlpha('#FDE047', isPreview ? 0.35 : 0.12)}
+                        stroke="#FDE047"
+                        strokeWidth={(isPreview ? 11 : 8) * unit}
+                      />
+                    ) : (
                     <circle
                       cx={tile.x}
                       cy={tile.y}
@@ -1130,9 +1202,10 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                       strokeWidth={isPreview ? 7 : 4}
                       style={{ transformOrigin: `${tile.x}px ${tile.y}px` }}
                     />
+                    )}
 
                     {/* Numbered badge matching the chips in the dock */}
-                    <g transform={`translate(${tile.x}, ${tile.y - radius - 30})`}>
+                    <g transform={isCities ? `translate(${tile.x + radius * 0.82}, ${tile.y - radius * 0.72}) scale(${unit * 1.15})` : `translate(${tile.x}, ${tile.y - radius - 30})`}>
                       <circle r="20" fill="#FDE047" stroke="#050B18" strokeWidth="3.5" />
                       <text y="7" textAnchor="middle" fontSize="22" fontWeight="900" fill="#0B1120">
                         {index + 1}
@@ -1165,6 +1238,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     wedgeOrder={boardCategories}
                     tiles={tiles}
                     boardPx={boardPx}
+                    scalePx={scalePx}
                     isActive={index === gameState.activePlayerIndex}
                     isSelf={player.id === effectiveUserId}
                     diceValue={gameState.diceValue}
@@ -1193,8 +1267,8 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             <div
               className="absolute"
               style={{
-                left: (DICE_REST.x / 1000) * boardPx - dieBoxPx / 2,
-                top: (DICE_REST.y / 1000) * boardPx - (dieBoxPx + 16) / 2,
+                left: (diceTable.rest.x / 1000) * boardPx - dieBoxPx / 2,
+                top: (diceTable.rest.y / 1000) * (boardPx / ratio) - (dieBoxPx + 16) / 2,
                 width: dieBoxPx,
                 zIndex: BOARD_LAYER.dice,
               }}
@@ -1239,10 +1313,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 1, duration: 0.3 }}
-            className="pointer-events-none absolute bottom-[3%] right-[30%] max-w-[55%] rounded-2xl border border-amber-400 bg-slate-950/95 px-3 py-2 text-sm font-bold leading-tight text-amber-300"
+            className={`pointer-events-none absolute max-w-[55%] ${
+              !isCities ? 'bottom-[3%] right-[30%]' : isWide ? 'bottom-[4%] left-[39%]' : 'inset-x-0 bottom-[13%] mx-auto w-fit text-center'
+            } rounded-2xl border border-amber-400 bg-slate-950/95 px-3 py-2 text-sm font-bold leading-tight text-amber-300`}
             style={{ zIndex: BOARD_LAYER.overlay }}
           >
-            Posez le doigt sur le dé, glissez vers le centre et lâchez{'\u00a0'}👉
+            Posez le doigt sur le dé, glissez vers le centre et lâchez{'\u00a0'}{!isCities ? '👉' : isWide ? '👈' : '👇'}
           </motion.p>
         )}
 
@@ -1256,7 +1332,11 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               exit={{ opacity: 0 }}
               transition={{ duration: 0.3 }}
               className="pointer-events-none absolute inset-0 bg-slate-950/45"
-              style={{ zIndex: BOARD_LAYER.overlay }}
+              style={{
+                zIndex: BOARD_LAYER.overlay,
+                // Le plateau des villes n'est pas un rectangle plein : l'ombre en suit la découpe.
+                ...(isCities ? { maskImage: `url(${CITIES_ART.folder}/fond-${view}.webp)`, maskSize: '100% 100%' } : {}),
+              }}
             />
           )}
         </AnimatePresence>
@@ -1407,7 +1487,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           <svg viewBox="-24 -24 48 48" className="h-5 w-5" aria-hidden="true">
             <PrizeBadge x={0} y={0} color="#EF4444" />
           </svg>
-          <span className="whitespace-nowrap text-yellow-300">Bord doré : emblème à gagner</span>
+          <span className="whitespace-nowrap text-yellow-300">{isCities ? 'Ville' : 'Bord doré'} : emblème à gagner</span>
         </div>
         {boardCategories.map(categoryId => {
           const category = CATEGORIES[categoryId];

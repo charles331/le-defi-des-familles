@@ -10,11 +10,12 @@ import {
   SeatRequestView,
 } from './types';
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
-import { BOARD_PRESETS } from './data/boards';
+import { resolveBoardCategories } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
 import { jokerBlock, hidePendingPrize } from './server/bonuses';
 import { canPredict, predictionsCloseAt, isOnlooker } from './server/predictions';
+import { CityChoice } from './components/CityChoice';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
 import { LiveChat } from './components/LiveChat';
@@ -38,6 +39,7 @@ const LiveCameraProvider = React.lazy(() =>
   import('./components/LiveCameraOverlay').then(module => ({ default: module.LiveCameraProvider }))
 );
 const GameCanvasBoard = lazyScreen(() => import('./components/GameCanvasBoard').then(module => module.GameCanvasBoard));
+const FinaleScreen = lazyScreen(() => import('./components/FinaleScreen').then(module => module.FinaleScreen));
 const TableScreen = lazyScreen(() => import('./components/TableScreen').then(module => module.TableScreen));
 const PredictionWheel = lazyScreen(() => import('./components/PredictionWheel').then(module => module.PredictionWheel));
 const QuestionModal = lazyScreen(() => import('./components/QuestionModal').then(module => module.QuestionModal));
@@ -76,7 +78,8 @@ export default function App() {
     if (gameState?.phase === 'question' && gameState?.currentQuestion) {
       const timer = setTimeout(() => {
         setShowQuestionModal(true);
-      }, questionRevealDelayMs(gameState?.diceValue ?? null, reducedMotion));
+        // Dans une ville, le pion était déjà arrivé quand la catégorie s'est choisie.
+      }, gameState.cityCategory ? 250 : questionRevealDelayMs(gameState?.diceValue ?? null, reducedMotion));
       return () => clearTimeout(timer);
     } else {
       setShowQuestionModal(false);
@@ -370,6 +373,24 @@ export default function App() {
     }
   }, [socket, gameState?.roomCode]);
 
+  const handleChooseCityCategory = (categoryId: CategoryId) => {
+    if (socket && gameState) {
+      socket.emit('choose-city-category', { roomCode: gameState.roomCode, categoryId });
+    }
+  };
+
+  const handleFinaleContinue = (round: number) => {
+    if (socket && gameState) socket.emit('finale-continue', { roomCode: gameState.roomCode, round });
+  };
+
+  const handleFinaleOpenCard = () => {
+    if (socket && gameState) socket.emit('finale-open-card', { roomCode: gameState.roomCode });
+  };
+
+  const handleFinaleAnswer = (answer: { round: number; playerId: string; optionIndex: number; isFinal: boolean }) => {
+    if (socket && gameState) socket.emit('finale-answer', { roomCode: gameState.roomCode, ...answer });
+  };
+
   const handleSubmitAnswer = (optionIndex: number) => {
     if (socket && gameState) {
       socket.emit('submit-answer', { roomCode: gameState.roomCode, optionIndex, questionId: gameState.currentQuestion?.id });
@@ -589,6 +610,45 @@ export default function App() {
     target: gameState.settings.wedgesToWin || 6,
   };
 
+  // La Dernière Manche prend tout l'écran, sur la tablette comme dans chaque main.
+  if (gameState.phase === 'finale' && gameState.finale) {
+    const finaleHeader = (
+      <InGameHeader
+        gameState={gameState}
+        onLeaveGame={handleLeaveGame}
+        onTogglePause={handleTogglePause}
+        isHost={isHostPlayer}
+        currentUserId={currentUserId}
+        onRemovePlayer={handleRemovePlayer}
+        onMergePlayer={handleMergePlayer}
+        isCompact={isTableScreen}
+      />
+    );
+    return (
+      <PawnStyleContext.Provider value={pawnStyle}>
+      <div className={`isolate flex flex-col bg-slate-950 text-slate-100 select-none ${isTableScreen ? 'h-dvh overflow-hidden' : 'min-h-dvh'}`}>
+        <TurnBackdrop player={gameState.players.find(player => player.id === gameState.finale?.triggeredBy) ?? activePlayer} />
+        {seatRequestLayer}
+        {!isTableScreen && finaleHeader}
+        <React.Suspense
+          fallback={<div className="flex flex-1 items-center justify-center text-sm font-bold text-slate-300">La Dernière Manche arrive…</div>}
+        >
+          <FinaleScreen
+            gameState={gameState}
+            currentUserId={currentUserId}
+            isHost={isHostPlayer}
+            onContinue={handleFinaleContinue}
+            onOpenCard={handleFinaleOpenCard}
+            onAnswer={handleFinaleAnswer}
+          />
+        </React.Suspense>
+        {isTableScreen && <div className="p-2 pt-0">{finaleHeader}</div>}
+        <LiveChat onSendEmoji={isTableScreen ? undefined : handleSendEmoji} emojiEvent={emojiEvent} isOverCard isSeenFromAfar={isTableScreen} />
+      </div>
+      </PawnStyleContext.Provider>
+    );
+  }
+
   // Le plateau ne quitte jamais cet écran : ni la carte ni l'attente du pion ne le
   // recouvrent, et aucune commande de jeu n'y est montée.
   if (isTableScreen) {
@@ -692,6 +752,15 @@ export default function App() {
           <LastQuestionRecap recap={gameState.lastQuestionRecap} />
         )}
       </main>
+
+      {gameState.phase === 'city' && isMyTurn && !gameState.isPaused && activePlayer && (
+        <CityChoice
+          key={activePlayer.id}
+          categories={resolveBoardCategories(gameState.boardCategories).filter(category => !activePlayer.wedges.includes(category))}
+          delayMs={questionRevealDelayMs(gameState.diceValue, reducedMotion)}
+          onChoose={handleChooseCityCategory}
+        />
+      )}
 
       {/* Live Question Modal */}
       {showQuestionModal && gameState.phase === 'question' && gameState.currentQuestion && (

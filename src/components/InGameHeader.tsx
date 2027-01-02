@@ -419,7 +419,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               <p className="px-1 text-xs leading-snug text-slate-400">
                 Un joueur peut rejoindre la partie en cours avec ce lien, une fois
                 que vous l’avez accepté : il démarre au centre du plateau, sans
-                emblème, et joue au tour suivant.
+                emblème, et joue au tour suivant. Pendant la Dernière Manche, il regarde.
               </p>
               <button
                 onClick={() => setShowPlayersDrawer(false)}
@@ -543,9 +543,17 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               </p>
               <p>2. 🎲 <strong>Lancez le dé</strong> à votre tour pour avancer sur le plateau.</p>
               <p>3. ❓ <strong>Répondez à la question</strong> de la case où vous atterrissez. Chaque joueur a une difficulté adaptée à son âge.</p>
-              <p>4. ⭐ <strong>Gagnez des emblèmes</strong> en répondant correctement sur une case au bord doré.</p>
+              {gameState.settings.boardType === 'cities' ? (
+                <p>4. ⭐ <strong>Gagnez un emblème par ville</strong> : entrez-y dès que le dé suffit, choisissez une catégorie qui vous manque et répondez juste. Votre fanion y reste, et la ville ne vous rapporte plus rien.</p>
+              ) : (
+                <p>4. ⭐ <strong>Gagnez des emblèmes</strong> en répondant correctement sur une case au bord doré.</p>
+              )}
               <p>5. 🔄 <strong>Rejouez</strong> si vous répondez correctement.</p>
-              <p>6. 🏆 <strong>Victoire</strong> : rassemblez les emblèmes requis et rejoignez le centre pour la question finale.</p>
+              {gameState.settings.boardType === 'cities' ? (
+                <p>6. 🏆 <strong>La Dernière Manche</strong> : le premier qui a ses {gameState.settings.wedgesToWin || 6} emblèmes la lance, avec quatre vies ; les autres en ont trois. Tout le monde répond en même temps, une erreur coûte une vie, le dernier debout gagne. Après six questions, le plus de vies l’emporte.</p>
+              ) : (
+                <p>6. 🏆 <strong>Victoire</strong> : rassemblez les emblèmes requis et rejoignez le centre pour la question finale.</p>
+              )}
             </div>
 
             <button

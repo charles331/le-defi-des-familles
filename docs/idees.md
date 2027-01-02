@@ -1,5 +1,27 @@
 # Idées gardées pour plus tard
 
+## Avant une commercialisation
+
+Demandé par le propriétaire du projet : ne plus évoquer le Trivial Pursuit par l'habillage.
+Ce n'est pas un avis d'avocat ; un conseil en propriété intellectuelle relit le tout avant la
+première vente.
+
+- [x] **Un plateau à nous** : Les Six Villes, et **une autre fin** : La Dernière Manche (ADR 0019).
+  Monuments récents évités (Atomium, gare de Liège) : leur image peut être protégée.
+- [ ] **Retirer les anciens plateaux** (roue à six branches, étoile). Gardés au choix de
+  l'organisateur pour le moment, à sa demande.
+- [ ] **Retirer le camembert** : option de pion et badges. Les parties sauvegardées avec cette
+  option passent à « La Question d'or ».
+- [ ] **Retirer les deux cartes** qui citent le Trivial Pursuit, et ne jamais le citer en publicité.
+- [ ] **Vérifier puis déposer le nom** : registres BOIP et EUIPO.
+- [ ] **Faire valider les cartes de franchises** (Harry Potter, Disney, Marvel…) : des questions,
+  jamais leurs images ni leurs logos, et aucune mise en avant commerciale.
+- [ ] **Mentions légales et confidentialité** : public d'enfants, caméra, prénoms, questions
+  générées par une IA.
+- [ ] **Origine des images et des questions** : garder la preuve de ce qui est fait pour le jeu.
+
+## Idées de jeu
+
 1. **Réponse touchée visible sur la tablette** avant validation. Plus de suspense, mais la
    réaction des autres peut souffler la réponse : à ne faire que si la table le demande.
 

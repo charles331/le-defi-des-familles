@@ -100,6 +100,13 @@ export interface BoardPoint {
 /** Le coin où le dé attend son tour, hors du feutre de la roue. */
 export const DICE_REST: BoardPoint = { x: 886, y: 886 };
 
+/** Où le dé attend, et la forme du plateau qu'il parcourt (largeur sur hauteur). */
+export interface DiceTable {
+  rest: BoardPoint;
+  ratio: number;
+}
+const SQUARE_TABLE: DiceTable = { rest: DICE_REST, ratio: 1 };
+
 /** Centre et rayon utile du plateau : le dé rebondit sur ce bord. */
 const BOARD_CENTER: BoardPoint = { x: 500, y: 500 };
 const BOARD_RADIUS = 405;
@@ -163,7 +170,7 @@ function advance(from: BoardPoint, direction: BoardPoint, span: number) {
  * pas exactement le même parcours, mais une poussée franche va toujours plus
  * loin qu'une poussée molle, et toujours dans la direction du doigt.
  */
-export function describeFlight(power: number, angle: number, seed: number): DiceFlight {
+export function describeFlight(power: number, angle: number, seed: number, table: DiceTable = SQUARE_TABLE): DiceFlight {
   const random = seededRandom(seed);
   const force = Math.max(0, Math.min(100, Number.isFinite(power) ? power : 0)) / 100;
 
@@ -173,8 +180,12 @@ export function describeFlight(power: number, angle: number, seed: number): Dice
   const wobble = (random() - 0.5) * 22; // l'écart d'angle, en degrés
   const radians = (((Number.isFinite(angle) ? angle : -135) + wobble) * Math.PI) / 180;
 
-  let direction = { x: Math.cos(radians), y: Math.sin(radians) };
-  let point: BoardPoint = { ...DICE_REST };
+  // Mille unités font la largeur **et** la hauteur : sur un plateau en rectangle, la direction
+  // se redresse, sans quoi le dé partirait de travers sous le doigt.
+  const slope = { x: Math.cos(radians) / table.ratio, y: Math.sin(radians) };
+  const length = Math.hypot(slope.x, slope.y);
+  let direction = { x: slope.x / length, y: slope.y / length };
+  let point: BoardPoint = { ...table.rest };
 
   const contacts: BoardPoint[] = [point];
   const lifts: number[] = [];
@@ -228,8 +239,15 @@ export interface DiceFlightPx {
  * façon dont les pions décrivent déjà leurs sauts de case en case, et le dé
  * partage ainsi leur langage d'animation.
  */
-export function flightToPixels(flight: DiceFlight, boardPx: number, dieSize: number): DiceFlightPx {
+export function flightToPixels(
+  flight: DiceFlight,
+  boardPx: number,
+  dieSize: number,
+  boardHeightPx: number = boardPx,
+): DiceFlightPx {
+  const rest = flight.contacts[0];
   const toPx = (boardUnits: number) => (boardUnits / 1000) * boardPx;
+  const toPxY = (boardUnits: number) => (boardUnits / 1000) * boardHeightPx;
   const x: number[] = [0];
   const y: number[] = [0];
   const lift: number[] = [0];
@@ -243,14 +261,14 @@ export function flightToPixels(flight: DiceFlight, boardPx: number, dieSize: num
     const hauteur = flight.lifts[index] * dieSize;
 
     // Sommet de l'arc, à mi-parcours.
-    x.push(toPx((depart.x + contact.x) / 2 - DICE_REST.x));
-    y.push(toPx((depart.y + contact.y) / 2 - DICE_REST.y));
+    x.push(toPx((depart.x + contact.x) / 2 - rest.x));
+    y.push(toPxY((depart.y + contact.y) / 2 - rest.y));
     lift.push(-hauteur);
     bornes.push(ecoule + duree / 2);
 
     // Contact.
-    x.push(toPx(contact.x - DICE_REST.x));
-    y.push(toPx(contact.y - DICE_REST.y));
+    x.push(toPx(contact.x - rest.x));
+    y.push(toPxY(contact.y - rest.y));
     lift.push(0);
     ecoule += duree;
     bornes.push(ecoule);

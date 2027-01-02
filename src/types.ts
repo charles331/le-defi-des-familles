@@ -81,6 +81,8 @@ export interface Player {
   difficulty: DifficultyLevel;
   wedges: CategoryId[]; // Collected pie wedges
   currentTileId: number;
+  /** Les villes où ce joueur a planté son fanion : chacune ne rapporte qu'une fois (ADR 0019). */
+  wonCities?: number[];
   isHost: boolean;
   isReady: boolean;
   score: number;
@@ -102,9 +104,9 @@ export interface Player {
   bonuses?: PlayerBonuses;
 }
 
-export type BoardType = 'wheel' | 'snake' | 'star';
+export type BoardType = 'cities' | 'wheel' | 'snake' | 'star';
 
-export type TileType = 'category' | 'camembert' | 'reroll' | 'hub' | 'surprise';
+export type TileType = 'category' | 'camembert' | 'reroll' | 'hub' | 'surprise' | 'city';
 
 export interface BoardTile {
   id: number;
@@ -123,8 +125,8 @@ export interface BoardConfig {
   description: string;
   tiles: BoardTile[];
   suggestedDuration: string;
-  /** How the board is drawn: a radial wheel or a serpentine track. */
-  layout?: 'radial' | 'grid';
+  /** How the board is drawn: a radial wheel, a serpentine track, or the painted six cities. */
+  layout?: 'radial' | 'grid' | 'cities';
 }
 
 /** L'objet que chacun remplit : le « ? » d'or, ou le camembert d'origine. */
@@ -166,9 +168,12 @@ export type GamePhase =
   | 'first_player_roll'
   | 'rolling'
   | 'moving'
+  /** Arrivé dans une ville : le joueur choisit la catégorie de sa question. */
+  | 'city'
   | 'question'
   | 'evaluating'
   | 'turn_end'
+  | 'finale'
   | 'game_over';
 
 /** Le lancer unique d'un joueur dans le tirage qui désigne le premier à jouer. */
@@ -199,6 +204,40 @@ export interface FirstPlayerDraw {
   rolls: FirstPlayerRoll[];
   /** Renseigné une fois le tirage tranché. */
   winnerId: string | null;
+}
+
+/** Une place dans la Dernière Manche. */
+export interface FinaleEntry {
+  playerId: string;
+  /** Vies restantes ; à zéro, on encourage les autres. */
+  lives: number;
+  /** Vies au départ : quatre pour qui a lancé la finale, trois pour les autres. */
+  maxLives: number;
+  /** Départ de son chrono. `null` : l'appareil doit encore passer dans ses mains. */
+  startedAt: number | null;
+  /** Sa question, à son niveau. Ne quitte le serveur que pour son appareil, puis au verdict. */
+  question?: Question | null;
+  /** La réponse touchée ; elle compte à la fin du temps même sans « Valider ». */
+  choice?: number | null;
+  hasAnswered: boolean;
+  /** Verdict de la question en cours, au moment de la révélation. */
+  isCorrect?: boolean | null;
+  /** Hors course, mais repêché : tous les derniers étaient tombés ensemble. */
+  isSaved?: boolean;
+}
+
+/** La Dernière Manche (ADR 0019) : toute la famille répond en même temps. */
+export interface Finale {
+  step: 'intro' | 'question' | 'reveal';
+  triggeredBy: string;
+  round: number;
+  categoryId: CategoryId;
+  entries: FinaleEntry[];
+  /** Secondes laissées à chacun. */
+  seconds: number;
+  revealedAt?: number | null;
+  /** Connu dès la dernière révélation, annoncé à l'écran suivant. */
+  winnerId?: string | null;
 }
 
 export interface GameState {
@@ -246,6 +285,9 @@ export interface GameState {
   diceThrow: { power: number; angle: number; seed: number } | null;
   possibleMoves: number[]; // tile IDs player can move to after roll
   selectedTileId: number | null;
+  /** La catégorie choisie en entrant dans une ville, pour la carte en cours. */
+  cityCategory?: CategoryId | null;
+  finale?: Finale | null;
   currentQuestion: Question | null;
   questionStartTime: number | null;
   lastAnswerResult: {
@@ -266,7 +308,8 @@ export interface GameState {
     isCorrect: boolean;
     question: Question;
     activeQuestionBonus: ActiveQuestionBonus | null;
-    before: Pick<Player, 'wedges' | 'score' | 'totalAnswersCount' | 'correctAnswersCount'>;
+    before: Pick<Player, 'wedges' | 'wonCities' | 'score' | 'totalAnswersCount' | 'correctAnswersCount'>;
+    cityCategory: CategoryId | null;
     /** Fin du délai, posée quand la carte se referme. */
     closesAt: number | null;
   } | null;

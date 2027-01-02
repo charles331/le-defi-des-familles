@@ -28,7 +28,7 @@ import { READER_RECONNECT_GRACE_MS, resolveReaderId } from './turnRoles';
 export const ABSENT_TURN_GRACE_MS = 60_000;
 
 /** Les phases où un joueur actif est attendu. */
-const PLAYING_PHASES = new Set(['rolling', 'moving', 'question', 'evaluating']);
+const PLAYING_PHASES = new Set(['rolling', 'moving', 'city', 'question', 'evaluating']);
 
 function isAwayFor(
   player: { isConnected: boolean; disconnectedAt?: number | null } | undefined,

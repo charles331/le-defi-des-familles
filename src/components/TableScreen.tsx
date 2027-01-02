@@ -11,7 +11,8 @@ import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
 import { cardReaderId, isCardReadAloud } from '../server/turnRoles';
 import { resolveQuestionTimerSeconds } from '../utils/questionTimer';
 import { typeset, typesetExplanation } from '../utils/displayText';
-import { usePrefersReducedMotion } from '../utils/motion';
+import { useMediaQuery, usePrefersReducedMotion } from '../utils/motion';
+import { CITIES_ART } from '../data/citiesLayout';
 import { useFitZoom } from '../utils/useFitZoom';
 import { GameCanvasBoard } from './GameCanvasBoard';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
@@ -102,6 +103,15 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   // question est ce qu'on lit de loin.
   const isCompact = showCard;
   const isBigTable = gameState.players.length > 4;
+  // Les six villes sont en rectangle : couchées, elles prennent toute la largeur et les scores
+  // passent dessous ; pendant une carte, elles se rangent à côté d'elle.
+  const isLandscape = useMediaQuery('(orientation: landscape)');
+  const isCities = gameState.settings.boardType === 'cities';
+  const ratio = CITIES_ART.views[isLandscape ? 'paysage' : 'portrait'].ratio;
+  const isScoresBelow = isCities && isLandscape && !showCard && !showWheel;
+  const citiesWidth = isLandscape
+    ? isScoresBelow ? `min(calc(100vw - 1rem), calc((100dvh - 12.5rem) * ${ratio}))` : 'min(54vw, calc(100vw - 27rem))'
+    : `min(calc(100vw - 1rem), calc((${showCard ? '40dvh' : isBigTable ? '100dvh - 23rem' : '100dvh - 19rem'}) * ${ratio}))`;
 
   // La fête vit ici et non dans la carte : le joueur enchaîne souvent avant la fin, et la
   // carte disparaît avec elle. Seul un verdict corrigé en « raté » l'interrompt.
@@ -126,14 +136,15 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
   if (!activePlayer) return null;
 
   return (
-    <main className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 p-2 landscape:flex-row landscape:items-stretch">
+    <main className={`flex min-h-0 w-full flex-1 flex-col items-center gap-3 p-2 ${isScoresBelow ? '' : 'landscape:flex-row landscape:items-stretch'}`}>
       {/* `layout` glisse d'une taille à l'autre par une transformation : le plateau
           ne se redessine qu'une fois, à sa taille d'arrivée. */}
       <motion.div
         layout
+        style={isCities ? { width: citiesWidth } : undefined}
         transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
         className={`shrink-0 self-center ${
-          showCard
+          isCities ? '' : showCard
             ? 'w-[min(calc(100vw-1rem),42dvh)] landscape:w-[min(calc(100dvh-1rem),60vw)]'
             : `${isBigTable ? 'w-[min(calc(100vw-1rem),calc(100dvh-23rem))]' : 'w-[min(calc(100vw-1rem),calc(100dvh-19rem))]'} landscape:w-[min(calc(100dvh-1rem),calc(100vw-17rem))]`
         }`}
@@ -149,9 +160,9 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
         />
       </motion.div>
 
-      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2">
+      <div className={`flex min-h-0 w-full min-w-0 flex-1 gap-2 ${isScoresBelow ? 'flex-row items-stretch' : 'flex-col'}`}>
       <div ref={boxRef} className="min-h-0 w-full flex-1 overflow-y-auto">
-      <div ref={contentRef} className="flex flex-col gap-3">
+      <div ref={contentRef} className={isScoresBelow ? 'grid grid-cols-2 items-start gap-3' : 'flex flex-col gap-3'}>
         {showWheel ? (
           <section className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-pink-500/40 bg-slate-900 p-5 text-center">
             <p className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-pink-300">
@@ -195,6 +206,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                         ? gameState.bigLeapThisTurn
                           ? '🦘 Grand saut ! choisit sa case sur son téléphone'
                           : 'choisit sa case sur son téléphone'
+                        : gameState.phase === 'city'
+                          ? '🏙️ entre en ville et choisit sa catégorie'
                         : 'avance…'}
                 </p>
               </div>
@@ -213,7 +226,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
           </section>
         )}
 
-        <ul className={`grid gap-2 ${isCompact ? isBigTable ? 'grid-cols-3' : 'grid-cols-2' : isBigTable ? 'grid-cols-4 landscape:grid-cols-1' : 'grid-cols-2 landscape:grid-cols-1'}`}>
+        <ul className={`grid gap-2 ${isCompact ? isBigTable ? 'grid-cols-3' : 'grid-cols-2' : isScoresBelow ? isBigTable ? 'grid-cols-3' : 'grid-cols-2' : isBigTable ? 'grid-cols-4 landscape:grid-cols-1' : 'grid-cols-2 landscape:grid-cols-1'}`}>
           {gameState.players.map((player, index) => {
             const bonuses = (gameState.settings.enableBonuses ? BONUS_ROSTER : [])
               .map(type => ({
@@ -268,6 +281,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
           celebration={celebration}
           categories={boardCategories}
           wedgesToWin={gameState.settings.wedgesToWin || 6}
+          goal={isCities ? 'Place à la Dernière Manche' : undefined}
           onDone={() => setCelebration(null)}
         />
       )}
