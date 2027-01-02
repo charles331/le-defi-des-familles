@@ -30,6 +30,17 @@ première vente.
 
 3. **Mon thème** (bonus) : sur une case normale, on choisit la catégorie de sa question.
 
+4. **Selfie en avatar** : la photo prise au salon remplace la tête au centre du pion. Recadrée et
+   réduite sur le téléphone, envoyée aux seuls écrans de la table, jamais écrite dans la
+   sauvegarde, effacée avec le salon. Toujours facultatif, l'animal reste le choix par défaut.
+
+5. **Épreuve dessin**, à la place d'une question : le joueur dessine au doigt sur son téléphone, le
+   dessin se trace en direct sur la tablette, les autres devinent. Ne pas l'appeler « Pictionary »,
+   marque déposée.
+
+6. **Épreuve photo**, à la place d'une question : un défi à photographier (« quelque chose de plus
+   vieux que toi »), et la table juge. Mêmes règles de confidentialité que le selfie.
+
 Faites : pronostics et mention finale (ADR 0014), chrono après la lecture (ADR 0015),
 verdict en grand sur la tablette, réactions pendant la question,
 série de pronostics et bonus « Autre carte » (ADR 0016).
