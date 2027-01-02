@@ -1,6 +1,6 @@
 import { BoardConfig, BonusType, CategoryId, GameState, Player } from '../types';
 import { buildBoard } from '../data/boards';
-import { calculateMoves } from './gameEngine';
+import { calculateMoves, isOpenCity } from './gameEngine';
 
 export const FIFTY_FIFTY_BONUS = 'fifty_fifty' as const;
 export const CAMEMBERT_JOKER_BONUS = 'camembert_joker' as const;
@@ -85,7 +85,7 @@ export function jokerCanEarnWedge(
  * partait pour rien.
  */
 export function jokerBlock(
-  state: Pick<GameState, 'players' | 'activePlayerIndex' | 'settings' | 'boardCategories' | 'currentQuestion'>,
+  state: Pick<GameState, 'players' | 'activePlayerIndex' | 'settings' | 'boardCategories' | 'currentQuestion' | 'cityCategory'>,
 ): 'all_wedges' | 'already_owned' | 'wedge_tile' | null {
   const player = state.players[state.activePlayerIndex];
   if (!player || !state.currentQuestion) return null;
@@ -93,8 +93,8 @@ export function jokerBlock(
     .find(candidate => candidate.id === player.currentTileId);
   const { wedgesToWin } = state.settings;
   if (player.wedges.length >= wedgesToWin) return 'all_wedges';
-  if (!jokerCanEarnWedge(player.wedges, tile?.categoryId || state.currentQuestion.categoryId, wedgesToWin)) return 'already_owned';
-  return tile?.type === 'camembert' || tile?.isCamembert ? 'wedge_tile' : null;
+  if (!jokerCanEarnWedge(player.wedges, tile?.categoryId || state.cityCategory || state.currentQuestion.categoryId, wedgesToWin)) return 'already_owned';
+  return tile?.type === 'camembert' || tile?.isCamembert || isOpenCity(tile, player.wonCities) ? 'wedge_tile' : null;
 }
 
 export function bonusCount(player: Player, type: BonusType): number {
@@ -297,7 +297,7 @@ export function useLeapBonus(state: GameState, board: BoardConfig): boolean {
   if (!player || bonusCount(player, BIG_LEAP_BONUS) < 1) return false;
 
   const steps = (dice as number) * 2;
-  const destinations = calculateMoves(player.currentTileId, steps, board);
+  const destinations = calculateMoves(player.currentTileId, steps, board, player.wonCities);
   const opensSomething = destinations.some(id => !state.possibleMoves.includes(id));
   if (!opensSomething) return false;
 

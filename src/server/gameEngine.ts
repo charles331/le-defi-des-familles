@@ -1,10 +1,25 @@
-import { BoardConfig, CategoryId, GameSettings, GameState } from '../types';
+import { BoardConfig, BoardTile, CategoryId, GameSettings, GameState } from '../types';
+import { settleFinaleAfterDeparture, shiftFinaleClock, startFinale } from './finale';
 import { tallyPredictions } from './predictions';
 import { cardReaderId } from './turnRoles';
 import { VERDICT_GRACE_MS } from './verdictRevision';
 
-export function calculateMoves(startTileId: number, steps: number, board: BoardConfig): number[] {
+/**
+ * Les cases que le dé permet d'atteindre.
+ *
+ * Une ville pas encore gagnée se rejoint sans compte exact : on y entre dès que le dé suffit,
+ * et l'on s'y arrête (ADR 0019). Gagnée, elle redevient une case comme une autre, qu'on
+ * traverse — sinon elle barrerait la route à celui qui n'a plus rien à y faire.
+ */
+export function calculateMoves(
+  startTileId: number,
+  steps: number,
+  board: BoardConfig,
+  wonCities: readonly number[] = [],
+): number[] {
   let paths: number[][] = [[startTileId]];
+  const openCities = new Set(board.tiles.filter(tile => isOpenCity(tile, wonCities)).map(tile => tile.id));
+  const reachedCities = new Set<number>();
 
   for (let step = 0; step < steps; step += 1) {
     const nextPaths: number[][] = [];
@@ -13,14 +28,20 @@ export function calculateMoves(startTileId: number, steps: number, board: BoardC
       const tile = board.tiles.find(candidate => candidate.id === currentId);
       for (const nextId of tile?.nextTileIds ?? []) {
         if (currentPath.length > 1 && nextId === currentPath[currentPath.length - 2]) continue;
-        nextPaths.push([...currentPath, nextId]);
+        if (openCities.has(nextId)) reachedCities.add(nextId);
+        else nextPaths.push([...currentPath, nextId]);
       }
     }
     paths = nextPaths;
   }
 
-  const destinations = [...new Set(paths.map(currentPath => currentPath[currentPath.length - 1]))];
+  const destinations = [...new Set([...reachedCities, ...paths.map(currentPath => currentPath[currentPath.length - 1])])];
   return destinations.length > 0 ? destinations : [startTileId];
+}
+
+/** Une ville où ce joueur n'a pas encore planté son fanion. */
+export function isOpenCity(tile: Pick<BoardTile, 'id' | 'type'> | undefined, wonCities: readonly number[] = []): boolean {
+  return tile?.type === 'city' && !wonCities.includes(tile.id);
 }
 
 export function resolveAnswer(
@@ -45,10 +66,12 @@ export function resolveAnswer(
     activeQuestionBonus: state.activeQuestionBonus ?? null,
     before: {
       wedges: [...activePlayer.wedges],
+      wonCities: activePlayer.wonCities,
       score: activePlayer.score,
       totalAnswersCount: activePlayer.totalAnswersCount,
       correctAnswersCount: activePlayer.correctAnswersCount,
     },
+    cityCategory: state.cityCategory ?? null,
     closesAt: null,
   };
   tallyPredictions(state, question.id, isCorrect);
@@ -66,8 +89,10 @@ export function resolveAnswer(
     && state.activeQuestionBonus.playerId === activePlayer.id;
   const isCamembertTile = tile?.type === 'camembert' || tile?.isCamembert;
   let earnedWedge: CategoryId | null = null;
-  if (isCorrect && (isCamembertTile || jokerActive)) {
-    const category = tile?.categoryId || question.categoryId;
+  const isCityPrize = isOpenCity(tile, activePlayer.wonCities);
+  if (isCorrect && isCityPrize) activePlayer.wonCities = [...(activePlayer.wonCities ?? []), tile!.id];
+  if (isCorrect && (isCamembertTile || isCityPrize || jokerActive)) {
+    const category = tile?.categoryId || state.cityCategory || question.categoryId;
     if (!activePlayer.wedges.includes(category)) {
       activePlayer.wedges.push(category);
       earnedWedge = category;
@@ -139,6 +164,8 @@ export function advanceTurn(state: GameState, now: number = Date.now()): void {
   state.activeQuestionBonus = null;
   state.bigLeapThisTurn = null;
   state.readerId = undefined;
+  state.cityCategory = null;
+  startFinale(state);
 }
 
 /**
@@ -175,6 +202,8 @@ export function resetGameForNewRound(state: GameState): void {
   state.bigLeapThisTurn = null;
   state.firstPlayerDraw = null;
   state.answerUndo = null;
+  state.cityCategory = null;
+  state.finale = null;
   state.predictions = null;
   state.lastQuestionRecap = null;
   state.isPaused = false;
@@ -182,6 +211,7 @@ export function resetGameForNewRound(state: GameState): void {
 
   for (const player of state.players) {
     player.wedges = [];
+    player.wonCities = [];
     player.currentTileId = 0;
     player.score = 0;
     player.correctAnswersCount = 0;
@@ -214,6 +244,9 @@ export function removePlayerFromGame(state: GameState, playerId: string): boolea
   // L'ordre de la table a changé : le verdict précédent ne se rejoue plus.
   state.answerUndo = null;
   state.players.splice(index, 1);
+  if (state.finale) {
+    state.finale.entries = state.finale.entries.filter(entry => entry.playerId !== playerId);
+  }
 
   if (state.players.length === 0) {
     state.activePlayerIndex = 0;
@@ -229,7 +262,7 @@ export function removePlayerFromGame(state: GameState, playerId: string): boolea
 
   // Pendant le tirage du premier joueur, personne n'a encore la main : il n'y a
   // pas de tour à remettre au lancer.
-  if (wasActive && !['lobby', 'first_player_roll', 'game_over'].includes(state.phase)) {
+  if (wasActive && !['lobby', 'first_player_roll', 'finale', 'game_over'].includes(state.phase)) {
     state.phase = 'rolling';
     state.diceValue = null;
     state.diceThrow = null;
@@ -245,7 +278,9 @@ export function removePlayerFromGame(state: GameState, playerId: string): boolea
     state.activeQuestionBonus = null;
     state.bigLeapThisTurn = null;
     state.readerId = undefined;
+    state.cityCategory = null;
   }
+  settleFinaleAfterDeparture(state);
 
   return true;
 }
@@ -279,6 +314,7 @@ export function togglePauseState(state: GameState, now: number): void {
   if (state.isPaused) {
     const pausedFor = now - (state.pausedAt ?? now);
     if (state.questionStartTime) state.questionStartTime += pausedFor;
+    shiftFinaleClock(state.finale, pausedFor);
     if (state.answerUndo?.closesAt) state.answerUndo.closesAt += pausedFor;
     // Le délai des absents se fige aussi : après dix minutes de pause, un joueur coupé
     // juste avant perdait son tour dès la reprise.

@@ -256,6 +256,9 @@ export function reviveStoredPlayer(raw: unknown): Player | null {
     color: sanitizeColor(raw.color, KNOWN_PLAYER_COLORS[0]),
     difficulty: sanitizeDifficulty(raw.difficulty, 'adulte'),
     wedges: [...new Set(wedges)],
+    wonCities: Array.isArray(raw.wonCities)
+      ? [...new Set(raw.wonCities.filter((id): id is number => Number.isInteger(id) && (id as number) >= 0))].slice(0, 6)
+      : [],
     currentTileId: Number.isInteger(raw.currentTileId) ? raw.currentTileId as number : 0,
     isHost: raw.isHost === true,
     isReady: raw.isReady === true,
@@ -331,7 +334,7 @@ export function sanitizeSettings(raw: unknown): Partial<GameSettings> {
   const bool = (value: unknown): boolean | undefined =>
     typeof value === 'boolean' ? value : undefined;
 
-  if (patch.boardType !== undefined && ['wheel', 'snake', 'star'].includes(patch.boardType)) {
+  if (patch.boardType !== undefined && ['cities', 'wheel', 'snake', 'star'].includes(patch.boardType)) {
     clean.boardType = patch.boardType;
   }
   if (Array.isArray(patch.selectedCategories)) {
@@ -379,7 +382,7 @@ export function sanitizeSettings(raw: unknown): Partial<GameSettings> {
 export function defaultSettings(roomCode: string, isLocalMode: boolean): GameSettings {
   return {
     roomCode,
-    boardType: 'wheel',
+    boardType: 'cities',
     selectedCategories: [...DEFAULT_BOARD_CATEGORIES],
     timerSeconds: DEFAULT_QUESTION_TIMER_SECONDS,
     wedgesToWin: BOARD_CATEGORY_COUNT,

@@ -59,6 +59,7 @@ export function reviseVerdict(
   state.activePlayerIndex = index;
   state.currentQuestion = undo.question;
   state.activeQuestionBonus = undo.activeQuestionBonus;
+  state.cityCategory = undo.cityCategory;
   // Carte encore ouverte : le rôle a pu passer à un autre lecteur, on ne le lui reprend pas.
   if (state.phase !== 'evaluating') state.readerId = undo.readerId;
   state.winnerId = null;

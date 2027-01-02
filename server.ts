@@ -411,11 +411,11 @@ async function startServer() {
     app.use(express.static(distPath, {
       index: false,
       setHeaders: (res, filePath) => {
-        // Les calques du pion portent leur version dans leur dossier (`/pion/1/`) :
+        // Les images du pion et du plateau portent leur version dans leur dossier (`/pion/1/`) :
         // ils se gardent comme les fichiers hachés, pour ne pas être redemandés à
         // chaque partie.
         const isHashedAsset = filePath.startsWith(`${assetsPath}${path.sep}`)
-          || filePath.startsWith(path.join(distPath, 'pion') + path.sep);
+          || ['pion', 'plateau'].some(folder => filePath.startsWith(path.join(distPath, folder) + path.sep));
         res.setHeader(
           'Cache-Control',
           isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache',

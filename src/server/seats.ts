@@ -94,6 +94,11 @@ export function transferSeatReferences(state: GameState, previousId: string, nex
       .map(bet => (bet.playerId === previousId ? { ...bet, playerId: nextId } : bet));
   }
   state.formerReaderIds = state.formerReaderIds?.map(id => (id === previousId ? nextId : id));
+  if (state.finale) {
+    if (state.finale.triggeredBy === previousId) state.finale.triggeredBy = nextId;
+    if (state.finale.winnerId === previousId) state.finale.winnerId = nextId;
+    for (const entry of state.finale.entries) if (entry.playerId === previousId) entry.playerId = nextId;
+  }
   const undo = state.answerUndo;
   if (undo?.readerId === previousId) undo.readerId = nextId;
   for (const holder of [state.activeQuestionBonus, state.lastAnswerResult, undo, undo?.activeQuestionBonus]) {

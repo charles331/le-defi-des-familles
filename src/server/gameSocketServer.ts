@@ -4,7 +4,8 @@ import { randomBytes } from 'crypto';
 import { Server, Socket } from 'socket.io';
 import { QUESTIONS_DATABASE } from '../data/questions';
 import { BOARD_CATEGORY_COUNT, buildBoard, resolveBoardCategories } from '../data/boards';
-import { advanceTurn, calculateMoves, removePlayerFromGame, resetGameForNewRound, resolveAnswer, togglePauseState } from './gameEngine';
+import { answerFinale, continueFinale, finaleDueAt, openFinaleCard, settleFinaleRound } from './finale';
+import { advanceTurn, calculateMoves, isOpenCity, removePlayerFromGame, resetGameForNewRound, resolveAnswer, togglePauseState } from './gameEngine';
 import {
   beginFirstPlayerDraw,
   pendingRollers,
@@ -267,6 +268,7 @@ export function attachGameSocketServer(
   }
 
   function emitGameState(room: Room): void {
+    scheduleFinaleDeadline(room);
     for (const socketId of room.sockets.keys()) {
       io.to(socketId).emit(
         'game-state-update',
@@ -375,7 +377,8 @@ export function attachGameSocketServer(
     if (!rooms.has(room.code) || room.gameState.isPaused) return;
     const readerChanged = handOverAbsentReader(room.gameState, now);
     const turnSkipped = skipAbsentActivePlayer(room.gameState, now);
-    if (!readerChanged && !turnSkipped) return;
+    const finaleSettled = settleFinaleRound(room.gameState, now);
+    if (!readerChanged && !turnSkipped && !finaleSettled) return;
     if (readerChanged) console.log(`[Room] ${room.code} : le lecteur absent cède son rôle.`);
     if (turnSkipped) console.log(`[Room] ${room.code} : le joueur actif absent passe son tour.`);
     emitGameState(room);
@@ -391,6 +394,18 @@ export function attachGameSocketServer(
     }, delayMs + 50);
     timer.unref?.();
     absenceTimers.add(timer);
+  }
+
+  /** L'échéance de la question de finale en cours, une par salon. */
+  const finaleTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  function scheduleFinaleDeadline(room: Room): void {
+    clearTimeout(finaleTimers.get(room.code));
+    finaleTimers.delete(room.code);
+    const dueAt = finaleDueAt(room.gameState);
+    if (dueAt === null) return;
+    const timer = setTimeout(() => settleAbsentPlayers(room), Math.max(0, dueAt - Date.now()) + 50);
+    timer.unref?.();
+    finaleTimers.set(room.code, timer);
   }
 
   const roomSweep = setInterval(() => {
@@ -1411,7 +1426,7 @@ export function attachGameSocketServer(
 
       // Calculate possible movement destination tile IDs
       const currentTile = board.tiles.find(t => t.id === activePlayer.currentTileId) || board.tiles[0];
-      const possibleMoves = calculateMoves(currentTile.id, dice, board);
+      const possibleMoves = calculateMoves(currentTile.id, dice, board, activePlayer.wonCities);
 
       // Compute possible destination tiles; movement will be executed via 'move-player'
       room.gameState.possibleMoves = possibleMoves;
@@ -1466,6 +1481,15 @@ export function attachGameSocketServer(
         return;
       }
 
+      // Dans une ville, c'est le joueur qui choisit sa catégorie, parmi celles qui lui manquent.
+      if (isOpenCity(tile, activePlayer.wonCities)) {
+        room.gameState.phase = 'city';
+        room.gameState.lastQuestionRecap = null;
+        emitGameState(room);
+        persist();
+        return;
+      }
+
       if (tile.type === 'surprise') {
         awardSurpriseBonus(room.gameState);
         // Le résultat (bonus ou case vide) est révélé par la roue côté client ; le
@@ -1481,9 +1505,13 @@ export function attachGameSocketServer(
         : ['histoire', 'geographie', 'cinema', 'sciences', 'art', 'sports', 'popculture', 'gastronomie'];
 
       const categoryId = tile.categoryId || validCategories[Math.floor(Math.random() * validCategories.length)];
-      const question = pickQuestionForPlayer(room.gameState, categoryId as CategoryId, activePlayer.difficulty);
+      dealCard(room, categoryId as CategoryId);
+    });
 
-      room.gameState.currentQuestion = question;
+    /** Tire la carte du joueur actif et l'ouvre pour toute la table. */
+    function dealCard(room: Room, categoryId: CategoryId): void {
+      const activePlayer = room.gameState.players[room.gameState.activePlayerIndex];
+      room.gameState.currentQuestion = pickQuestionForPlayer(room.gameState, categoryId, activePlayer.difficulty);
       // Paris et choix nomment leur carte, mais la même peut revenir une fois la banque
       // épuisée : ceux de la première fois compteraient double.
       room.gameState.predictions = null;
@@ -1506,6 +1534,55 @@ export function attachGameSocketServer(
         ? null
         : cardStartTime(room.gameState, Date.now());
 
+      emitGameState(room);
+      persist();
+    }
+
+    // Arrivé dans une ville : la catégorie de la question, et donc l'emblème à gagner.
+    on('choose-city-category', (data: { roomCode: string; categoryId: unknown }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || room.gameState.phase !== 'city' || isPaused(room)) return;
+      if (!isPlayerAllowedToAct(room, socket.id)) return;
+      const player = room.gameState.players[room.gameState.activePlayerIndex];
+      const categoryId = resolveBoardCategories(room.gameState.boardCategories)
+        .find(candidate => candidate === data.categoryId && !player.wedges.includes(candidate));
+      if (!categoryId) return;
+      room.gameState.cityCategory = categoryId;
+      dealCard(room, categoryId);
+    });
+
+    // La Dernière Manche. Le client n'envoie qu'un choix ; vies, verdict et gagnant se
+    // décident ici, et l'échéance aussi (`finale.ts`).
+    on('finale-continue', (data: { roomCode: string; round?: unknown }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id) || isPaused(room)) return;
+      // Deux personnes touchent le bouton ensemble : la seconde parlait de la question d'avant.
+      if (data.round !== room.gameState.finale?.round) return;
+      if (!continueFinale(room.gameState, Date.now())) return;
+      emitGameState(room);
+      persist();
+    });
+
+    on('finale-open-card', (data: { roomCode: string }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id) || isPaused(room)) return;
+      if (!openFinaleCard(room.gameState, socket.id, room.hostSocketId, Date.now())) return;
+      emitGameState(room);
+      persist();
+    });
+
+    on('finale-answer', (data: { roomCode: string; round?: unknown; playerId?: unknown; optionIndex?: unknown; isFinal?: unknown }) => {
+      const room = getRoom(data.roomCode, socket.id);
+      if (!room || !room.sockets.has(socket.id) || isPaused(room)) return;
+      const { round, playerId, optionIndex } = data;
+      if (!Number.isInteger(round) || typeof playerId !== 'string') return;
+      if (!Number.isInteger(optionIndex) || (optionIndex as number) < 0 || (optionIndex as number) > 3) return;
+      const isFinal = data.isFinal === true;
+      if (!answerFinale(room.gameState, socket.id, room.hostSocketId, {
+        round: round as number, playerId, optionIndex: optionIndex as number, isFinal,
+      }, Date.now())) return;
+      // Un choix pas encore validé ne regarde personne : rien à renvoyer.
+      if (!isFinal) return;
       emitGameState(room);
       persist();
     });
@@ -1911,6 +1988,7 @@ export function attachGameSocketServer(
     close: () => new Promise<void>((resolve) => {
       clearInterval(roomSweep);
       for (const timer of absenceTimers) clearTimeout(timer);
+      for (const timer of finaleTimers.values()) clearTimeout(timer);
       for (const timer of seatRequestTimers.values()) clearTimeout(timer);
       io.close(() => resolve());
     }),

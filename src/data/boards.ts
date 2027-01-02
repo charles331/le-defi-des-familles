@@ -1,5 +1,6 @@
 import { BoardConfig, BoardTile, CategoryId, BoardType } from '../types';
 import { CATEGORIES } from './categories';
+import { generateCitiesBoard } from './citiesBoard';
 
 // Helper to generate coordinates on a circle
 function circlePoint(cx: number, cy: number, r: number, angleDeg: number) {
@@ -314,6 +315,14 @@ function generateSnakeBoard(CATEGORIES_LIST: CategoryId[]): BoardTile[] {
 }
 
 export const BOARD_PRESETS: Record<BoardType, BoardConfig> = {
+  cities: {
+    id: 'cities',
+    name: 'Les Six Villes',
+    description: 'Un emblème à gagner par ville, puis la Dernière Manche où toute la famille joue.',
+    suggestedDuration: '25-50 min',
+    layout: 'cities',
+    tiles: generateCitiesBoard(DEFAULT_BOARD_CATEGORIES)
+  },
   wheel: {
     id: 'wheel',
     name: 'Roue Classique 6 Branches',
@@ -360,7 +369,9 @@ export function buildBoard(
 ): BoardConfig {
   const preset = BOARD_PRESETS[boardType] ?? BOARD_PRESETS.wheel;
   const categories = resolveBoardCategories(selection);
-  const tiles = preset.id === 'snake'
+  const tiles = preset.id === 'cities'
+    ? generateCitiesBoard(categories)
+    : preset.id === 'snake'
     ? generateSnakeBoard(categories)
     : generateWheelBoard(categories, preset.id !== 'star');
   return { ...preset, tiles };
@@ -390,8 +401,11 @@ export function findTilePath(
   tiles.forEach(tile => byId.set(tile.id, tile));
   if (!byId.has(fromId) || !byId.has(toId)) return [toId];
 
+  // Une ville arrête le pion, même si le dé disait plus : on y va par les rues, au plus court.
+  const isCity = (id: number) => byId.get(id)?.type === 'city';
+
   // 1. Exact walk of `steps` tiles, mirroring the server's move calculation.
-  if (steps && steps > 0 && steps <= 8) {
+  if (steps && steps > 0 && steps <= 8 && !isCity(toId)) {
     let walks: number[][] = [[fromId]];
 
     for (let step = 0; step < steps; step++) {
@@ -409,7 +423,9 @@ export function findTilePath(
       if (walks.length === 0 || walks.length > 5000) break;
     }
 
-    const exact = walks.find(walk => walk[walk.length - 1] === toId);
+    const arrivals = walks.filter(walk => walk[walk.length - 1] === toId);
+    // On ne traverse une ville que si aucun autre chemin ne mène là.
+    const exact = arrivals.find(walk => !walk.slice(1, -1).some(isCity)) ?? arrivals[0];
     if (exact) return exact;
   }
 
@@ -426,6 +442,7 @@ export function findTilePath(
 
     for (const nextId of current.nextTileIds) {
       if (visited.has(nextId)) continue;
+      if (isCity(toId) && nextId !== toId && isCity(nextId)) continue;
       visited.add(nextId);
       cameFrom.set(nextId, currentId);
       queue.push(nextId);

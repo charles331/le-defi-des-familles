@@ -154,7 +154,7 @@ test('create-room passe par sanitizeSettings', async () => {
   const settings = rooms.get(roomCode)!.settings;
   assert.equal(settings.wedgesToWin, 6);
   assert.equal(settings.timerSeconds, 60);
-  assert.equal(settings.boardType, 'wheel');
+  assert.equal(settings.boardType, 'cities');
   assert.deepEqual(settings.selectedCategories, []);
 });
 

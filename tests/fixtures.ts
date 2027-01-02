@@ -57,6 +57,7 @@ export function createPlayer(id: string, isHost = false): Player {
     color: '#000000',
     difficulty: 'adulte',
     wedges: [],
+    wonCities: [],
     currentTileId: 1,
     isHost,
     isReady: true,

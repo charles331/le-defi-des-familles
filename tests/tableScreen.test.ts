@@ -107,6 +107,10 @@ async function reachQuestion(ctx: Awaited<ReturnType<typeof startedTable>>) {
       destinationTileId: ctx.room.gameState.possibleMoves[0],
     });
     await until(() => ctx.room.gameState.phase !== 'moving', 'pion posé');
+    if (ctx.room.gameState.phase === 'city') {
+      ctx.active().socket.emit('choose-city-category', { roomCode: ctx.roomCode, categoryId: 'histoire' });
+      await until(() => ctx.room.gameState.phase === 'question', 'catégorie choisie');
+    }
     await settle();
   }
   assert.equal(ctx.room.gameState.phase, 'question');
@@ -362,4 +366,68 @@ test('seul le lecteur corrige le verdict, et toute la table le voit', async () =
   reader.socket.emit('revise-verdict', { roomCode: ctx.roomCode, isCorrect: false });
   await settle();
   assert.equal(ctx.room.gameState.phase, 'moving', 'le dé relancé clôt le recours');
+});
+
+test('en ville, seul le joueur actif choisit, et seulement un emblème qui lui manque', async () => {
+  const ctx = await startedTable(['Léa', 'Tom']);
+  const player = ctx.active();
+  const other = ctx.phones.find(phone => phone !== player)!;
+  const state = ctx.room.gameState;
+  state.players[state.activePlayerIndex].wedges = ['histoire'];
+  player.socket.emit('roll-dice', { roomCode: ctx.roomCode });
+  await until(() => state.phase === 'moving', 'dé lancé');
+  state.possibleMoves = [31];
+  player.socket.emit('move-player', { roomCode: ctx.roomCode, destinationTileId: 31 });
+  await until(() => ctx.tablet.state.phase === 'city', 'arrivé en ville');
+
+  other.socket.emit('choose-city-category', { roomCode: ctx.roomCode, categoryId: 'art' });
+  ctx.tablet.socket.emit('choose-city-category', { roomCode: ctx.roomCode, categoryId: 'art' });
+  for (const categoryId of ['histoire', 'popculture', '__proto__', null, 7]) {
+    player.socket.emit('choose-city-category', { roomCode: ctx.roomCode, categoryId });
+  }
+  await settle();
+  assert.equal(state.phase, 'city');
+  player.socket.emit('choose-city-category', { roomCode: ctx.roomCode, categoryId: 'art' });
+  await until(() => state.phase === 'question', 'carte tirée');
+  assert.equal(state.currentQuestion!.categoryId, 'art');
+});
+
+test('la Dernière Manche se joue à tous jusqu’au podium, et chaque téléphone ne voit que sa question', async () => {
+  const ctx = await startedTable(['Léa', 'Tom']);
+  const state = ctx.room.gameState;
+  const winner = ctx.active();
+  await reachQuestion(ctx);
+  state.players.find(player => player.id === winner.socket.id)!.wedges = ['histoire', 'geographie', 'cinema', 'sciences', 'art', 'sports'];
+  ctx.active().socket.emit('submit-answer', { roomCode: ctx.roomCode, optionIndex: -1 });
+  await until(() => state.phase === 'evaluating', 'verdict');
+  ctx.active().socket.emit('next-turn', { roomCode: ctx.roomCode });
+  await until(() => ctx.tablet.state.phase === 'finale', 'finale ouverte');
+
+  for (let round = 0; round < 10 && state.phase === 'finale'; round += 1) {
+    if (state.finale!.step === 'reveal') state.finale!.revealedAt = 0;
+    // Les deux téléphones appuient ensemble : une seule question doit s'ouvrir.
+    const asked = state.finale!.round;
+    for (const phone of ctx.phones) phone.socket.emit('finale-continue', { roomCode: ctx.roomCode, round: asked });
+    await until(() => state.phase === 'game_over' || state.finale!.step === 'question', 'question');
+    if (state.phase !== 'finale') break;
+    assert.equal(state.finale!.round, asked + 1);
+    await settle();
+    for (const phone of ctx.phones) {
+      const seen = phone.state.finale.entries.filter((entry: any) => entry.question);
+      assert.deepEqual(seen.map((entry: any) => entry.playerId), [phone.socket.id]);
+      assert.equal(seen[0].question.correctAnswerIndex, undefined);
+    }
+    assert.ok(ctx.tablet.state.finale.entries.every((entry: any) => !entry.question));
+    for (const phone of ctx.phones) {
+      const entry = state.finale!.entries.find(candidate => candidate.playerId === phone.socket.id)!;
+      const right = entry.question!.correctAnswerIndex;
+      phone.socket.emit('finale-answer', {
+        roomCode: ctx.roomCode, round: state.finale!.round, playerId: phone.socket.id,
+        optionIndex: phone === winner ? right : (right + 1) % 4, isFinal: true,
+      });
+    }
+    await until(() => state.finale!.step === 'reveal', 'verdicts');
+  }
+  assert.equal(state.phase, 'game_over');
+  assert.equal(state.winnerId, winner.socket.id);
 });

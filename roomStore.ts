@@ -10,6 +10,7 @@ import {
   reviveStoredPlayer,
   reviveStoredSettings,
 } from './src/server/inputValidation.js';
+import { isUsableFinale } from './src/server/finale.js';
 import { normalizeRoomCode } from './src/server/roomCodes.js';
 
 /**
@@ -255,7 +256,7 @@ export function loadRooms(
 }
 
 const STORED_PHASES: readonly GameState['phase'][] = [
-  'lobby', 'first_player_roll', 'rolling', 'moving', 'question', 'evaluating', 'game_over',
+  'lobby', 'first_player_roll', 'rolling', 'moving', 'city', 'question', 'evaluating', 'finale', 'game_over',
 ];
 
 /**
@@ -323,6 +324,9 @@ export function reviveStoredRoom(
     currentQuestion = null;
   }
   if ((phase === 'question' || phase === 'evaluating') && !currentQuestion) phase = 'rolling';
+  // Une finale illisible se rejoue depuis le plateau : le prochain verdict la rouvre.
+  const finale = isUsableFinale(storedState.finale, players.map(player => player.id)) ? storedState.finale : null;
+  if (phase === 'finale' && !finale) phase = 'rolling';
 
   const activePlayerIndex = Number.isInteger(storedState.activePlayerIndex)
     && storedState.activePlayerIndex >= 0
@@ -360,6 +364,8 @@ export function reviveStoredRoom(
           : undefined,
       // Quelques secondes de recours ne survivent pas à un redémarrage.
       answerUndo: null,
+      finale,
+      cityCategory: isKnownCategory(storedState.cityCategory) ? storedState.cityCategory : null,
       pendingAnswer: null,
       predictions: null,
       // Le lot est déjà dans la poche : seule l'animation est perdue.

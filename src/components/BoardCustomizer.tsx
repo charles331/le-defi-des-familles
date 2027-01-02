@@ -6,6 +6,7 @@ import { PawnStyleContext } from './pawnStyle';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { QuestionPawn } from './QuestionPawn';
 import { BOARD_CATEGORY_COUNT, BOARD_PRESETS } from '../data/boards';
+import { CITIES_ART } from '../data/citiesLayout';
 import { isCardReadAloud } from '../server/turnRoles';
 import { activeThemeKeys } from '../server/questionSelection';
 import { LayoutGrid, Timer, Sparkles, Check, Wand2, RefreshCw, Gift } from 'lucide-react';
@@ -138,7 +139,7 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
             Type & Disposition du Plateau
           </h3>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {(Object.keys(BOARD_PRESETS) as BoardType[]).map((bType) => {
             const preset = BOARD_PRESETS[bType];
             const isSelected = settings.boardType === bType;
@@ -158,6 +159,9 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100'
                 } ${!isHost ? 'opacity-80 cursor-not-allowed' : ''}`}
               >
+                {bType === 'cities' && (
+                  <img src={`${CITIES_ART.folder}/fond-paysage.webp`} alt="" className="mb-2 w-full rounded-lg" />
+                )}
                 <div className="font-bold text-slate-900 dark:text-white text-sm mb-1">{preset.name}</div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mb-2">{preset.description}</div>
                 <div className="inline-block px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
