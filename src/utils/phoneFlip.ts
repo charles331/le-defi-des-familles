@@ -25,8 +25,6 @@ const degreesBetween = (a: Up, b: Up) =>
 const FACING_DOWN = -0.25;
 /** Un téléphone qu'on tenait déjà penché ne se lance pas au premier frisson. */
 const MIN_TURN_DEG = 60;
-/** En deçà, on a seulement posé puis relevé le pouce. */
-const STARTED_TURN_DEG = 30;
 /** Des mesures trop rapprochées donnent des vitesses absurdes. */
 const MIN_STEP_MS = 30;
 
@@ -46,8 +44,6 @@ export interface FlipPush {
 export interface FlipTracker {
   /** Ajoute une mesure ; rend vrai quand le téléphone vient d'être retourné. */
   add: (up: Up, timeMs: number) => boolean;
-  /** Le geste est-il commencé, sans être allé au bout ? */
-  hasStarted: () => boolean;
   push: () => FlipPush;
 }
 
@@ -56,7 +52,6 @@ export function createFlipTracker(): FlipTracker {
   let last: { up: Up; time: number } | null = null;
   let topSpeed = 0;
   let side = 0;
-  let turned = 0;
 
   return {
     add(up, timeMs) {
@@ -69,10 +64,8 @@ export function createFlipTracker(): FlipTracker {
       }
       const lean = up[0] - start[0];
       if (Math.abs(lean) > Math.abs(side)) side = Math.max(-1, Math.min(1, lean));
-      turned = degreesBetween(start, up);
-      return up[2] < FACING_DOWN && turned >= MIN_TURN_DEG;
+      return up[2] < FACING_DOWN && degreesBetween(start, up) >= MIN_TURN_DEG;
     },
-    hasStarted: () => turned >= STARTED_TURN_DEG,
     push: () => ({
       power: Math.round(Math.max(10, Math.min(100, ((topSpeed - SLOW_TURN) / (FAST_TURN - SLOW_TURN)) * 100))),
       // Versé vers la droite, le haut du monde part à gauche du téléphone : d'où le signe.
@@ -118,7 +111,7 @@ export function useFlipAccess(isWanted: boolean): { access: FlipAccess; request:
   };
 
   // Seule une mesure prouve le capteur, quoi que dise l'autorisation. Une seule suffit :
-  // on n'écoute plus ensuite que sous le pouce.
+  // on n'écoute plus ensuite qu'après un toucher.
   useEffect(() => {
     if (!isWanted || access === 'ready') return;
     const stop = watchOrientation(() => {

@@ -9,11 +9,13 @@ téléphone comme un gobelet et voir le dé rouler sur la tablette.
 
 ## Décision
 
-- **Le pouce tient le dé pendant le geste.** Sans lui, poser son téléphone face contre la
-  table lancerait le dé. Le capteur n'est écouté que pendant ce temps : il ne coûte rien à la
-  batterie le reste de la partie.
-- **Relâcher lance toujours**, glissé, appui ou geste interrompu. Le dé du coin reste là.
-  Aucun tour ne dépend d'un capteur ou d'une autorisation.
+- **On touche une fois, puis on retourne le téléphone, la main libre.** Sans ce toucher, poser
+  son téléphone face contre la table lancerait le dé. Il vaut quinze secondes, pendant
+  lesquelles le capteur est écouté : il ne coûte rien à la batterie le reste du temps.
+- **Le pouce n'a plus à tenir le dé**, comme le voulait la première version : tourner le
+  poignet en gardant le pouce au milieu de l'écran oblige à tenir le téléphone du bout des
+  doigts. Signalé par le propriétaire du projet. Qui garde le pouce posé lance quand même.
+- **Le dé du coin reste là.** Aucun tour ne dépend d'un capteur ou d'une autorisation.
 - **Le geste fait le vol, le hasard fait la face** (ADR 0005). La vitesse donne la poussée, le
   côté où l'on verse donne l'écart de direction. Le serveur ne reçoit que ces deux nombres, déjà
   bornés ; les mesures ne quittent pas le téléphone.

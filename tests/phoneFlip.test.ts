@@ -25,7 +25,6 @@ test('le lire, le redresser ou le secouer un peu ne lance rien', () => {
   assert.equal(turn([45, 0], [90, 0], 400).firedAt, null, 'tenu droit');
   assert.equal(turn([30, -20], [60, 25], 200).firedAt, null);
   assert.equal(turn([45, 0], [45, 60], 300).firedAt, null);
-  assert.equal(turn([45, 0], [50, 3], 300).tracker.hasStarted(), false);
 });
 
 test('le passage de la verticale ne fait pas sauter la mesure', () => {

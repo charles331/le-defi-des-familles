@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { THROW_MIN_DRAG_PX, powerFromDrag } from '../server/diceThrow';
-import { FlipPush, FlipTracker, createFlipTracker, watchOrientation } from '../utils/phoneFlip';
 import { motion } from 'motion/react';
 import { usePrefersReducedMotion } from '../utils/motion';
+import { FlipPush, createFlipTracker, watchOrientation } from '../utils/phoneFlip';
 import { Dice3D } from './Dice3D';
+
+/** Le temps de se pencher sur la table ; au-delà, un téléphone qu'on pose ne lance rien. */
+const ARMED_MS = 15_000;
 
 interface PourDieProps {
   /** `ask` : le navigateur veut d'abord un toucher pour ouvrir le capteur. */
   access: 'ask' | 'ready';
   onRequestAccess: () => void;
-  /** `isFlip` : le téléphone a vraiment tourné, et non le doigt glissé. */
+  /** `isFlip` : le téléphone a vraiment tourné. */
   onThrow: (push: FlipPush | null, isFlip: boolean) => void;
   /** Ce joueur n'a encore jamais retourné son téléphone : on lui explique. */
   isFirstTime: boolean;
@@ -17,101 +19,86 @@ interface PourDieProps {
 
 /**
  * Le dé dans la main, sur le téléphone de celui qui joue, quand la tablette porte le
- * plateau : on le tient du pouce et on retourne le téléphone (ADR 0017).
+ * plateau : on touche une fois, puis on retourne le téléphone (ADR 0017).
  *
- * Le pouce n'est pas un détail : sans lui, poser son téléphone face contre la table
- * lancerait le dé. Et relâcher lance toujours, comme le dé du plateau : un glissé, un
- * appui ou un retournement à moitié fait ne laissent jamais un joueur bloqué.
+ * Toucher d'abord n'est pas un détail : sans cela, poser son téléphone face contre la table
+ * lancerait le dé. Mais rien n'est à tenir pendant le geste : garder le pouce au milieu de
+ * l'écran en tournant le poignet obligeait à tenir le téléphone du bout des doigts.
  */
 export const PourDie: React.FC<PourDieProps> = ({ access, onRequestAccess, onThrow, isFirstTime }) => {
   const reducedMotion = usePrefersReducedMotion();
-  const [isHeld, setIsHeld] = useState(false);
-  const hold = useRef<{ x: number; y: number; tracker: FlipTracker; stop: () => void } | null>(null);
+  /** Change à chaque toucher, pour repartir de zéro ; `0` : au repos. */
+  const [armed, setArmed] = useState(0);
+  const isArmed = armed > 0 && access === 'ready';
+  const throwRef = useRef(onThrow);
+  throwRef.current = onThrow;
 
-  const letGo = () => {
-    const held = hold.current;
-    held?.stop();
-    hold.current = null;
-    setIsHeld(false);
-    return held;
-  };
+  useEffect(() => {
+    if (!isArmed) return;
+    const tracker = createFlipTracker();
+    // Le capteur n'est écouté que pendant ce délai : le reste du temps, il ne coûte rien.
+    const stop = watchOrientation((up, time) => {
+      if (!tracker.add(up, time)) return;
+      stop();
+      setArmed(0);
+      navigator.vibrate?.(40);
+      throwRef.current(tracker.push(), true);
+    });
+    const timer = window.setTimeout(() => setArmed(0), ARMED_MS);
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+    };
+  }, [isArmed, armed]);
 
-  useEffect(() => () => hold.current?.stop(), []);
-
-  const circle = 'absolute left-1/2 top-1/2 flex aspect-square w-[62%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-4 bg-slate-950/95 p-5 text-center text-white';
-
-  if (access === 'ask') {
-    return (
-      <button type="button" onClick={onRequestAccess} className={`${circle} border-amber-400`}>
-        <span className="text-4xl" aria-hidden="true">📱</span>
-        <span className="text-base font-black leading-tight">Lancer en retournant le téléphone</span>
-        <span className="text-sm font-bold text-amber-300">Touchez, puis « Autoriser »</span>
-      </button>
-    );
-  }
+  const arm = () => setArmed(count => count + 1);
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label="Tenir le dé, puis retourner le téléphone au-dessus de la tablette"
-      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') onThrow(null, false); }}
-      onContextMenu={event => event.preventDefault()}
-      onPointerDown={event => {
-        if (hold.current) return;
-        event.currentTarget.setPointerCapture?.(event.pointerId);
-        const tracker = createFlipTracker();
-        // Le capteur n'est écouté que sous le pouce : le reste du temps, il ne coûte rien.
-        const stop = watchOrientation((up, time) => {
-          if (!hold.current || !tracker.add(up, time)) return;
-          letGo();
-          navigator.vibrate?.(40);
-          onThrow(tracker.push(), true);
-        });
-        hold.current = { x: event.clientX, y: event.clientY, tracker, stop };
-        setIsHeld(true);
-      }}
-      onPointerUp={event => {
-        const held = letGo();
-        if (!held) return;
-        if (held.tracker.hasStarted()) {
-          onThrow(held.tracker.push(), true);
-          return;
+    <button
+      type="button"
+      // Au doigt, dès l'appui : qui garde le pouce posé en tournant lance aussi.
+      onPointerDown={() => { if (access === 'ready') arm(); }}
+      onClick={event => {
+        if (access === 'ask') {
+          onRequestAccess();
+          // L'accord donné, il ne reste qu'à retourner le téléphone.
+          arm();
+        } else if (event.detail === 0) {
+          // Au clavier ou au lecteur d'écran, on ne retourne pas son appareil.
+          onThrow(null, false);
         }
-        const dx = event.clientX - held.x;
-        const dy = event.clientY - held.y;
-        const distance = Math.hypot(dx, dy);
-        onThrow(distance >= THROW_MIN_DRAG_PX
-          ? { power: powerFromDrag(distance), angle: (Math.atan2(dy, dx) * 180) / Math.PI }
-          : null, false);
       }}
-      // L'écran qui pivote en plein geste annule le toucher : le lancer, lui, a eu lieu.
-      onPointerCancel={() => {
-        const held = letGo();
-        if (held?.tracker.hasStarted()) onThrow(held.tracker.push(), true);
-      }}
-      className={`${circle} cursor-grab touch-none select-none [-webkit-touch-callout:none] ${isHeld ? 'border-amber-300 bg-amber-950/95' : 'border-amber-400'}`}
+      onContextMenu={event => event.preventDefault()}
+      className={`absolute left-1/2 top-1/2 flex aspect-square w-[64%] -translate-x-1/2 -translate-y-1/2 touch-none select-none flex-col items-center justify-center rounded-full border-4 p-3 text-center text-white [-webkit-touch-callout:none] ${isArmed ? 'border-emerald-400 bg-emerald-950/95' : 'border-amber-400 bg-slate-950/95'}`}
     >
-      <div className="pointer-events-none">
-        <Dice3D value={null} isRolling={false} disabled size={isFirstTime ? 40 : 60} compact hideTriggerButton />
-      </div>
-      <span className="text-base font-black leading-tight">{isHeld ? 'Retournez\u00a0!' : 'Tenez le dé'}</span>
-      {isHeld ? (
-        <span className="text-sm font-bold leading-tight text-amber-300">vers la tablette</span>
-      ) : isFirstTime && (
-        <span className="mt-1 flex flex-col items-center text-sm font-bold leading-tight text-amber-300">
+      {isArmed ? (
+        <>
           {/* Le geste se montre deux fois puis s'arrête : rien ne bouge pendant qu'on attend. */}
           <motion.span
+            key={armed}
             aria-hidden="true"
-            className="order-last mt-1 text-2xl leading-none"
-            animate={reducedMotion ? undefined : { rotate: [0, 0, 180, 180, 0] }}
-            transition={{ duration: 2.2, times: [0, 0.2, 0.5, 0.8, 1], delay: 0.5, repeat: 1 }}
+            className="mb-2 text-5xl leading-none"
+            animate={reducedMotion ? undefined : { rotate: [0, 180, 180, 0] }}
+            transition={{ duration: 1.6, times: [0, 0.4, 0.75, 1], repeat: 1 }}
           >
             📱
           </motion.span>
-          Sans lâcher, retournez le téléphone vers la tablette
-        </span>
+          <span className="text-lg font-black leading-tight">Retournez le téléphone</span>
+          <span className="text-sm font-bold leading-tight text-emerald-200">vers la tablette</span>
+        </>
+      ) : (
+        <>
+          <span className="pointer-events-none">
+            <Dice3D value={null} isRolling={false} disabled size={isFirstTime || access === 'ask' ? 36 : 60} compact hideTriggerButton />
+          </span>
+          <span className="text-lg font-black leading-tight">Touchez ici</span>
+          {access === 'ask' ? (
+            <span className="text-sm font-bold leading-tight text-amber-300">puis « Autoriser », pour lancer en retournant le téléphone</span>
+          ) : isFirstTime && (
+            <span className="text-sm font-bold leading-tight text-amber-300">puis retournez le téléphone vers la tablette</span>
+          )}
+        </>
       )}
-    </div>
+    </button>
   );
 };

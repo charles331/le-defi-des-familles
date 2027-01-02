@@ -211,8 +211,9 @@ Points de vigilance connus :
   lancer suivant. Le client ne s'y fie plus : en phase `rolling`, il ignore la
   poussée et remet le dé dans son coin, quoi qu'ait envoyé le serveur.
 - En mode tablette, on lance aussi en **retournant le téléphone** (`PourDie`, `phoneFlip`,
-  ADR 0017), le pouce sur le dé. Le capteur n'est écouté que sous le pouce, et relâcher lance
-  toujours : ne jamais faire dépendre un tour d'un capteur ou d'une autorisation. Le geste
+  ADR 0017), après l'avoir touché une fois. Le capteur n'est écouté que quinze secondes après ce
+  toucher, et le dé du coin reste toujours là : ne jamais faire dépendre un tour d'un capteur ou
+  d'une autorisation. Aucun geste ne demande de garder un doigt posé en tournant le poignet. Le geste
   s'explique à chaque joueur jusqu'à sa première réussite, puis plus jamais (`throwTips`) :
   c'est la seule exception au dé sans texte, voulue par le propriétaire du projet. Safari
   **et** Chrome demandent l'accord, et l'accord ne prouve rien : seule une mesure compte.
