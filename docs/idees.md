@@ -7,17 +7,18 @@ Ce n'est pas un avis d'avocat ; un conseil en propriété intellectuelle relit l
 première vente.
 
 - [ ] **Un plateau à nous**, à la place de la roue à six branches et de l'étoile, avec une
-  version rectangulaire qui remplit le téléphone. *Retenu : la ville, avec **une ville à chaque
-  coin** où l'on entre avec son pion pour gagner un point. Maquette à valider :* Bruges,
-  Bruxelles, Dinant et Liège, la campagne au milieu, 35 cases. On entre sans le chiffre exact, on
-  choisit une catégorie pas encore gagnée, et une bonne réponse donne le point ; raté, on repart.
-  Simulé à 5 joueurs et 60 % de bonnes réponses, le nombre de cartes médian est de 25 en 4 points
-  et 41 en 6 points (deux par ville au plus), contre 77 et 131 sur la roue. Les monuments récents
-  (Atomium, gare de Liège-Guillemins) sont évités : leur image peut être protégée.
-- [ ] **Une autre fin** que « réunir les six puis revenir au centre ». *Maquettes proposées,
-  choix attendu*, toutes à partir de quatre emblèmes au choix : La Dernière Manche (chaque emblème
-  devient une vie, tous répondent en même temps), Le Coffre (quatre serrures, acquises), Le Grand
-  Défi (trois cartes choisies par les autres, deux à réussir).
+  version rectangulaire qui remplit le téléphone. *Retenu : six villes sans nom* — une à chaque
+  coin, un port et une fête foraine au milieu des grands côtés —, où l'on entre avec son pion pour
+  gagner un point. Scène 3D dans `assets-source/plateau/`. *Maquette à valider :* 37 cases ; on
+  entre sans le chiffre exact, on choisit une catégorie pas encore gagnée, une bonne réponse donne
+  le point, et chaque ville ne se gagne qu'une fois par joueur. À 5 joueurs et 60 % de bonnes
+  réponses, 18 cartes (médiane) avant la finale en 4 points, 38 en 6 points, contre 77 et 131 sur
+  la roue. Monuments récents évités (Atomium, gare de Liège) : leur image peut être protégée.
+- [ ] **Une autre fin** que « réunir les six puis revenir au centre ». *Retenu : La Dernière
+  Manche.* Le premier à avoir tous ses points la déclenche ; tous répondent en même temps, même
+  catégorie, chacun à son niveau ; une erreur coûte une vie, le dernier debout gagne, et au bout de
+  six questions le plus de vies l'emporte. **Trois vies chacun, quatre pour le déclencheur** : avec
+  une vie par point, il gagnait huit finales sur dix (simulé). À adapter sur un seul appareil.
 - [ ] **Retirer le camembert** : option de pion et badges. Les parties sauvegardées avec cette
   option passent à « La Question d'or ».
 - [ ] **Retirer les deux cartes** qui citent le Trivial Pursuit, et ne jamais le citer en publicité.
