@@ -171,6 +171,29 @@ export function spinPredictionWheel(
   return true;
 }
 
+/** La roue Surprise tourne ou attend son lancer : la carte ne commence qu'après elle. */
+const isSurprisePending = (state: Pick<GameState, 'phase' | 'surpriseSpinThisTurn' | 'questionStartTime'>) =>
+  state.phase === 'question' && state.surpriseSpinThisTurn === true && typeof state.questionStartTime !== 'number';
+
+/**
+ * L'état sans le lot qu'une roue n'a pas encore montré. Le serveur le range dans la poche dès
+ * le tirage : affiché tel quel, l'inventaire l'annonçait avant que la roue s'arrête.
+ */
+export function hidePendingPrize<
+  State extends Pick<GameState, 'phase' | 'players' | 'activePlayerIndex' | 'predictionWheel' | 'bonusAwardedThisTurn' | 'surpriseSpinThisTurn' | 'questionStartTime'>,
+>(state: State): State {
+  const prize = state.phase === 'rolling' && state.predictionWheel
+    ? state.predictionWheel.awarded
+    : isSurprisePending(state) ? state.bonusAwardedThisTurn : null;
+  if (!prize) return state;
+  return {
+    ...state,
+    players: state.players.map((player, index) => (index === state.activePlayerIndex
+      ? { ...player, bonuses: { ...player.bonuses, [prize]: Math.max(0, bonusCount(player, prize) - 1) } }
+      : player)),
+  };
+}
+
 /** Tire un quartier et range le lot dans la poche du joueur. */
 function drawWheel(state: GameState, player: Player, random: () => number): BonusType | null {
   const drawn = SURPRISE_WHEEL[Math.floor(random() * SURPRISE_WHEEL.length)] ?? null;
@@ -207,7 +230,7 @@ export function useBonus(
   random: () => number = Math.random,
 ): boolean {
   if (state.settings.enableBonuses !== true || state.phase !== 'question') return false;
-  if (!state.currentQuestion || state.activeQuestionBonus) return false;
+  if (!state.currentQuestion || state.activeQuestionBonus || isSurprisePending(state)) return false;
 
   const player = state.players[state.activePlayerIndex];
   if (!player || bonusCount(player, type) < 1) return false;

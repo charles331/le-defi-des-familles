@@ -13,7 +13,7 @@ import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests
 import { BOARD_PRESETS } from './data/boards';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
-import { jokerBlock } from './server/bonuses';
+import { jokerBlock, hidePendingPrize } from './server/bonuses';
 import { canPredict, predictionsCloseAt, isOnlooker } from './server/predictions';
 import { TurnBackdrop } from './components/TurnBackdrop';
 import { InGameHeader } from './components/InGameHeader';
@@ -591,6 +591,7 @@ export default function App() {
 
   const activePlayer = gameState.players[gameState.activePlayerIndex] || gameState.players[0];
 
+  const shownState = hidePendingPrize(gameState);
   const pawnStyle = {
     style: gameState.settings.pawnStyle ?? DEFAULT_PAWN_STYLE,
     target: gameState.settings.wedgesToWin || 6,
@@ -658,7 +659,7 @@ export default function App() {
       {seatRequestLayer}
       {/* Top Header Controls */}
       <InGameHeader
-        gameState={gameState}
+        gameState={shownState}
         onLeaveGame={handleLeaveGame}
         onTogglePause={handleTogglePause}
         isHost={isHostPlayer}
@@ -681,7 +682,7 @@ export default function App() {
             }
           >
             <GameCanvasBoard
-              gameState={gameState}
+              gameState={shownState}
               currentUserId={currentUserId}
               onRollDice={handleRollDice}
               onSelectTile={handleSelectTile}
@@ -707,7 +708,9 @@ export default function App() {
             // « Autre carte » change la question en cours de route : tout repart à neuf.
             key={gameState.currentQuestion.id}
             question={gameState.currentQuestion}
-            activePlayer={activePlayer}
+            activePlayer={shownState.players[gameState.activePlayerIndex] ?? activePlayer}
+            initialChoice={gameState.pendingAnswer?.optionIndex ?? null}
+            pausedAt={gameState.pausedAt ?? null}
             timerSeconds={gameState.settings.timerSeconds}
             questionStartTime={gameState.questionStartTime}
             lastAnswerResult={gameState.lastAnswerResult}

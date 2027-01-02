@@ -32,12 +32,13 @@ interface PredictionPadProps {
   myBet: boolean | null;
   onPredict: (willKnow: boolean) => void;
   closesAt: number | null;
+  isReadAloud: boolean;
   /** Pronostics justes d'affilée ; absent quand les bonus sont coupés. */
   streak?: number;
 }
 
 /** Sur le téléphone de ceux qui regardent. On parie une fois, pendant la lecture. */
-export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBet, onPredict, closesAt, streak }) => {
+export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBet, onPredict, closesAt, isReadAloud, streak }) => {
   const secondsLeft = useReadingSeconds(closesAt);
   const isClosed = closesAt !== null && secondsLeft === 0;
   const isLocked = myBet !== null || isClosed;
@@ -65,7 +66,7 @@ export const PredictionPad: React.FC<PredictionPadProps> = ({ answererName, myBe
         </button>
       ))}
     </div>
-    {!isLocked && <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200">Un seul choix, avant la fin de la lecture</p>}
+    {!isLocked && <p className="text-sm font-bold text-indigo-900 dark:text-indigo-200">{isReadAloud || closesAt === null ? 'Un seul choix, avant la fin de la lecture' : `Un seul choix, encore ${secondsLeft} s`}</p>}
     {streak !== undefined && <StreakLine streak={streak} />}
   </div>
   );

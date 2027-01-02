@@ -272,9 +272,10 @@ export interface GameState {
   } | null;
   /**
    * La réponse touchée, pas encore validée : c'est elle qui compte si le temps s'écoule.
-   * Ne quitte jamais le serveur. Elle nomme sa carte, donc ne déborde pas sur la suivante.
+   * Seul le joueur qui l'a touchée la reçoit, pour la retrouver s'il recharge sa page
+   * (`gameStateView.ts`). `isFromPlayer` : touchée par lui, et non notée par le lecteur. Elle nomme sa carte, donc ne déborde pas sur la suivante.
    */
-  pendingAnswer?: { questionId: string; optionIndex: number } | null;
+  pendingAnswer?: { questionId: string; optionIndex: number; isFromPlayer?: boolean } | null;
   /**
    * Les pronostics de ceux qui regardent (`predictions.ts`). `willKnow` manque dans la vue
    * des autres tant que la réponse n'est pas donnée.

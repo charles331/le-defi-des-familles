@@ -75,6 +75,9 @@ interface QuestionModalProps {
   surpriseSpinThisTurn?: boolean;
   /** La roue du tour, décidée par le serveur : quartier d'arrivée et instant du lancer. */
   surpriseWheel?: { slot: number; startedAt: number | null } | null;
+  /** La réponse déjà touchée, rendue par le serveur à qui recharge sa page. */
+  initialChoice?: number | null;
+  pausedAt?: number | null;
   activeQuestionBonus?: ActiveQuestionBonus | null;
 }
 
@@ -111,9 +114,11 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   bonusAwardedThisTurn = null,
   surpriseSpinThisTurn = false,
   surpriseWheel = null,
+  initialChoice = null,
+  pausedAt = null,
   activeQuestionBonus = null,
 }) => {
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(initialChoice);
   const [localReaderReady, setLocalReaderReady] = useState(false);
   // The reader's solution is shown only while the button is held down. Phones
   // get put flat on the table between two questions, and a permanently
@@ -230,7 +235,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
   const effectiveTimerSeconds = resolveQuestionTimerSeconds(timerSeconds);
 
   // Le temps de la lecture, le chrono est posé mais ne court pas encore.
-  const readingSeconds = useReadingSeconds(isAnswered ? null : questionStartTime);
+  const readingSeconds = useReadingSeconds(isAnswered ? null : questionStartTime, isPaused ? pausedAt : null);
   const showsReadingDone = isIReader && !isAnswered && readingSeconds > 0 && selectedIdx === null;
 
   const [timeLeft, setTimeLeft] = useState<number>(() => {
@@ -591,6 +596,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
               myBet={predictions?.bets.find(bet => bet.playerId === currentUserId)?.willKnow ?? null}
               onPredict={onPredict}
               closesAt={predictionsCloseAt}
+              isReadAloud={isReaderMode}
               streak={bonusesEnabled ? allPlayers.find(player => player.id === currentUserId)?.predictionStreak ?? 0 : undefined}
             />
           )}
@@ -1143,10 +1149,10 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   onClick={() => { soundManager.playClick(); onUseBonus('camembert_joker'); setBonusPickerOpen(false); }}
                   className="tap-target flex w-full items-center gap-3 rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-left hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40"
                 >
-                  <span className="text-2xl">🧀</span>
+                  <span className="text-2xl">🏅</span>
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-amber-900 dark:text-amber-100">Joker emblème × {jokerCount}</span>
-                    <span className="block text-[11px] font-semibold text-amber-700 dark:text-amber-300">Une bonne réponse rapporte un emblème, où que tu sois</span>
+                    <span className="block text-[11px] font-semibold text-amber-700 dark:text-amber-300">Une bonne réponse rapporte un emblème, où que vous soyez</span>
                   </span>
                 </button>
               )}
@@ -1155,7 +1161,7 @@ export const QuestionModal: React.FC<QuestionModalProps> = ({
                   le faire disparaître sans explication. */}
               {jokerCount > 0 && !jokerCanEarn && (
                 <div className="flex w-full items-center gap-3 rounded-xl border-2 border-slate-200 bg-slate-50 p-3 text-left opacity-70 dark:border-slate-700 dark:bg-slate-800/60">
-                  <span className="text-2xl grayscale">🧀</span>
+                  <span className="text-2xl grayscale">🏅</span>
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-slate-700 dark:text-slate-200">
                       Joker emblème × {jokerCount}

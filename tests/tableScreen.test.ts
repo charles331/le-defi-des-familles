@@ -185,9 +185,17 @@ test('à la fin du temps, le choix touché compte même si le lecteur sonne le p
   await settle();
   server.emitGameState(ctx.room);
   await settle();
-  for (const screen of [ctx.tablet, reader, player]) {
-    assert.ok(!('pendingAnswer' in screen.state), 'le choix en cours ne quitte pas le serveur');
+  for (const screen of [ctx.tablet, reader]) {
+    assert.ok(!('pendingAnswer' in screen.state), 'le choix en cours ne se voit de personne d’autre');
   }
+  assert.equal(player.state.pendingAnswer.optionIndex, 2, 'le joueur le retrouve s’il recharge sa page');
+  // Le lecteur touche une autre réponse puis l'annule : celle du joueur reste.
+  reader.socket.emit('select-answer', { roomCode: ctx.roomCode, optionIndex: 1 });
+  reader.socket.emit('select-answer', { roomCode: ctx.roomCode, optionIndex: -1 });
+  // Et personne ne passe une carte sans verdict.
+  player.socket.emit('next-turn', { roomCode: ctx.roomCode });
+  await settle();
+  assert.equal(ctx.room.gameState.phase, 'question');
   reader.socket.emit('submit-answer', { roomCode: ctx.roomCode, optionIndex: -1 });
   await until(() => ctx.tablet.state.phase === 'evaluating', 'temps écoulé');
   assert.equal(ctx.tablet.state.lastAnswerResult.isCorrect, true);

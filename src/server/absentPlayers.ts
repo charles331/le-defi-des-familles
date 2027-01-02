@@ -58,6 +58,10 @@ export function handOverAbsentReader(state: GameState, now: number): boolean {
   if (next === state.readerId) return false;
   state.formerReaderIds = [...(state.formerReaderIds ?? []), state.readerId];
   state.readerId = next;
+  // Il reçoit la solution, et tranche une carte ouverte : son pari ne tient plus (ADR 0014).
+  if (state.phase === 'question' && state.predictions) {
+    state.predictions.bets = state.predictions.bets.filter(bet => bet.playerId !== next);
+  }
   // Parti sans avoir fini de lire : le suivant reprend la carte du début, chrono compris.
   if (state.phase === 'question' && typeof state.questionStartTime === 'number'
     && (reader?.disconnectedAt ?? now) < state.questionStartTime) {

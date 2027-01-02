@@ -431,7 +431,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   const destinationLabel = (tile: BoardTile) => {
     if (tile.type === 'hub') return 'Centre du plateau (Victoire)';
     if (tile.type === 'reroll') return 'Case Re-lance (Rejouer)';
-    if (tile.type === 'surprise') return 'Case Surprise (Joker)';
+    if (tile.type === 'surprise') return 'Case Surprise';
     const category = tile.categoryId ? CATEGORIES[tile.categoryId]?.name : null;
     return `${category || tile.label}${tile.type === 'camembert' || tile.isCamembert ? ' · 🏆 Q.G. Emblème' : ''}`;
   };
