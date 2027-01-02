@@ -342,7 +342,7 @@ export const BOARD_PRESETS: Record<BoardType, BoardConfig> = {
   star: {
     id: 'star',
     name: 'Étoile des Champions',
-    description: 'Un plateau à 4 branches courtes concentré sur la rapidité et la stratégie.',
+    description: 'Un plateau à six branches courtes, concentré sur la rapidité et la stratégie.',
     suggestedDuration: '20-30 min',
     layout: 'radial',
     tiles: generateWheelBoard(DEFAULT_BOARD_CATEGORIES, false) // keep the shorter four-position branches

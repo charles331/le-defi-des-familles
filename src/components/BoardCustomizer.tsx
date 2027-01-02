@@ -5,8 +5,8 @@ import { DEFAULT_PAWN_STYLE } from '../config/gameSettings';
 import { PawnStyleContext } from './pawnStyle';
 import { PlayerWedgeBadge } from './PlayerWedgeBadge';
 import { QuestionPawn } from './QuestionPawn';
-import { BOARD_CATEGORY_COUNT, BOARD_PRESETS } from '../data/boards';
-import { CITIES_ART } from '../data/citiesLayout';
+import { BOARD_CATEGORY_COUNT, BOARD_PRESETS, resolveBoardCategories } from '../data/boards';
+import { BoardPreview } from './BoardPreview';
 import { isCardReadAloud } from '../server/turnRoles';
 import { activeThemeKeys } from '../server/questionSelection';
 import { LayoutGrid, Timer, Sparkles, Check, Wand2, RefreshCw, Gift } from 'lucide-react';
@@ -43,6 +43,8 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [genSuccess, setGenSuccess] = useState<string | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
+
+  const previewCategories = resolveBoardCategories(settings.selectedCategories);
 
   const MAX_GENERATIONS = 3;
   const currentGenerationsCount = customPacks.length;
@@ -153,23 +155,21 @@ export const BoardCustomizer: React.FC<BoardCustomizerProps> = ({
                   soundManager.playClick();
                   onUpdateSettings({ boardType: bType });
                 }}
-                className={`p-3.5 rounded-xl border-2 text-left transition-all relative ${
+                className={`relative flex flex-col items-start rounded-xl border-2 p-3.5 text-left transition-all ${
                   isSelected 
                     ? 'border-amber-500 bg-amber-500/10 shadow-sm' 
                     : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100'
                 } ${!isHost ? 'opacity-80 cursor-not-allowed' : ''}`}
               >
-                {bType === 'cities' && (
-                  <img src={`${CITIES_ART.folder}/fond-paysage.webp`} alt="" className="mb-2 w-full rounded-lg" />
-                )}
+                <BoardPreview type={bType} categories={previewCategories} />
                 <div className="font-bold text-slate-900 dark:text-white text-sm mb-1">{preset.name}</div>
                 <div className="text-xs text-slate-500 dark:text-slate-400 mb-2">{preset.description}</div>
                 <div className="inline-block px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
                   ⏱️ {preset.suggestedDuration}
                 </div>
                 {isSelected && (
-                  <div className="absolute top-3 right-3 text-amber-500">
-                    <Check className="w-5 h-5 stroke-[3]" />
+                  <div className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-slate-950 shadow-md">
+                    <Check className="h-4 w-4 stroke-[3]" />
                   </div>
                 )}
               </button>

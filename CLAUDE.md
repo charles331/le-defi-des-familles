@@ -249,6 +249,8 @@ Points de vigilance connus :
   ensemble de `assets-source/plateau/exporter.py` (Blender) : ne pas éditer l'un sans l'autre. La couleur d'une case
   se **multiplie** à la pierre du décor : image et cases doivent rester dans le même SVG, et un
   groupe opaque à moins de 1 isole le mélange.
+- Les images des plateaux dans le menu (`BoardPreview`) sont le vrai dessin, partagé avec la partie par
+  `boardDrawing.tsx` : ne pas les remplacer par des captures, qui vieilliraient.
 - En ville, la phase `city` attend le choix d'une catégorie ; `cityCategory` décrit *cette* carte
   et `wonCities` les villes déjà gagnées. Un effet de plus y entre dans `answerUndo.before`.
 - La Dernière Manche (`src/server/finale.ts`) se joue **à tous en même temps** : il n'y a ni
