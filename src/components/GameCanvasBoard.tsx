@@ -1171,6 +1171,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     fanOffset={fanOffset}
                     stackIndex={positionInStack}
                     crowdedRow={isCrowded ? (isSecondRow ? 1 : 0) : null}
+                    croppedTop={hasWideTiles ? 0.03 : 0.005}
                     isFaded={gameState.phase === 'moving' && !isRevealingRoll && index !== gameState.activePlayerIndex}
                     reducedMotion={reducedMotion}
                   />
@@ -1381,7 +1382,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                     {player.id === effectiveUserId && <span className="text-amber-400"> · vous</span>}
                   </div>
                   <div className="text-[10px] font-medium text-slate-400">
-                    {player.wedges.length}/{target} emblèmes
+                    {Math.min(player.wedges.length, target)}/{target} emblèmes
                     {gameState.settings.enableBonuses && BONUS_ROSTER.filter(type => (player.bonuses?.[type] ?? 0) > 0).map(type => (
                       <span key={type} className="ml-1.5 font-bold" style={{ color: BONUS_LOOK[type].color }}>
                         · {BONUS_LOOK[type].emoji} {BONUS_LOOK[type].short} × {player.bonuses?.[type]}

@@ -181,7 +181,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
               </span>
               <div className="min-w-0">
                 {/* « Christelle » s'affichait « Chris… » : un prénom long rétrécit avant d'être coupé. */}
-                <h2 className={`truncate font-black text-white ${activePlayer.name.length > 8 ? 'text-lg' : activePlayer.name.length > 6 ? 'text-2xl' : 'text-3xl'}`}>{activePlayer.name}</h2>
+                <h2 data-fit className={`truncate font-black text-white ${activePlayer.name.length > 8 ? 'text-lg' : activePlayer.name.length > 6 ? 'text-2xl' : 'text-3xl'}`}>{activePlayer.name}</h2>
                 <p className="text-base font-bold text-amber-300">
                   {!activePlayer.isConnected
                     ? 'a perdu la connexion, on l’attend…'
@@ -240,11 +240,11 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                   </span>
                   <div className="min-w-0">
                     <p className={`flex items-center gap-1.5 font-bold text-slate-100 ${isCompact ? 'text-sm' : 'text-base'}`}>
-                      <span className="truncate">{player.name}</span>
+                      <span data-fit className="truncate">{player.name}</span>
                       {!player.isConnected && <WifiOff className="h-3.5 w-3.5 shrink-0 text-red-400" />}
                     </p>
                     <p className="text-sm font-semibold text-slate-400">
-                      {player.wedges.length}/{gameState.settings.wedgesToWin || 6}
+                      {Math.min(player.wedges.length, gameState.settings.wedgesToWin || 6)}/{gameState.settings.wedgesToWin || 6}
                       {!isCompact && bonuses.map(({ type, count }) => ` · ${BONUS_LOOK[type].emoji} ${count}`)}
                       {/* La série ne s'affiche qu'à l'approche du but : c'est là qu'elle se suit. */}
                       {!isCompact && gameState.settings.enableBonuses && (player.predictionStreak ?? 0) >= PREDICTION_STREAK_GOAL - 2
@@ -309,7 +309,7 @@ const TableCard: React.FC<{ gameState: GameState; remaining: number | null }> = 
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-black uppercase tracking-widest">{category.name}</p>
-          <h2 className="line-clamp-2 break-words text-xl font-black leading-tight">Question pour {activePlayer?.name}</h2>
+          <h2 data-fit className="line-clamp-2 break-words text-xl font-black leading-tight">Question pour {activePlayer?.name}</h2>
         </div>
         {remaining !== null && (
           <span className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xl font-black text-white ${

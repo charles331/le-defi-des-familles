@@ -38,6 +38,16 @@ test('avec l’objectif par défaut, rien ne change', () => {
 
 test('un seul camembert à gagner s’écrit au singulier', () => {
   const html = renderVictory(1);
-  assert.match(html, /4\/1 emblème</);
+  assert.match(html, /1\/1 emblème</);
   assert.match(html, /L’emblème récolté/);
+});
+
+test('le vainqueur est premier, même derrière un meilleur score ou plus d’emblèmes', () => {
+  const winner = { ...createPlayer('Laura'), wedges: ['histoire', 'sciences', 'art', 'sports'] as never[], score: 500 };
+  const other = { ...createPlayer('Charles'), wedges: ['cinema', 'sciences', 'art', 'sports', 'histoire'] as never[], score: 900 };
+  const html = renderToStaticMarkup(createElement(VictoryModal, {
+    gameState: createGameState({ phase: 'game_over', settings: { ...testSettings, wedgesToWin: 4 }, players: [other, winner], winnerId: winner.id }),
+    onPlayAgain: () => {}, onReturnToLobby: () => {},
+  }));
+  assert.match(html, /🥇.*Laura.*🥈.*Charles/s);
 });

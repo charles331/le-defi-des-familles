@@ -242,7 +242,7 @@ export const CorrectCelebration: React.FC<{
         </p>
         {wedge && (
           <p className={`mt-[1vmin] text-[5vmin] ${hasAll ? 'text-amber-300' : ''}`}>
-            {hasAll ? `${player.name} a tout ! Direction le centre` : `${player.name} · ${player.wedges.length}/${wedgesToWin}`}
+            {hasAll ? `${player.name} a tout ! Direction le centre` : `${player.name} · ${Math.min(player.wedges.length, wedgesToWin)}/${wedgesToWin}`}
           </p>
         )}
       </motion.div>

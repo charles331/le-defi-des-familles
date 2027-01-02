@@ -55,8 +55,10 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 
   const predictors = bestPredictors(gameState.players);
 
-  // Sort players by score / wedges count
+  // La victoire se joue au centre, pas aux points : un autre joueur peut avoir autant
+  // d'emblèmes et un meilleur score, et recevait la médaille d'or à sa place.
   const sortedPlayers = [...gameState.players].sort((a, b) => {
+    if ((a.id === winner?.id) !== (b.id === winner?.id)) return a.id === winner?.id ? -1 : 1;
     if (b.wedges.length !== a.wedges.length) {
       return b.wedges.length - a.wedges.length;
     }
@@ -127,7 +129,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
                   </div>
 
                   <div className="shrink-0 whitespace-nowrap pl-2 text-right text-xs font-semibold leading-snug">
-                    <div>{p.wedges.length}/{wedgesToWin} {wedgesToWin === 1 ? 'emblème' : 'emblèmes'}</div>
+                    <div>{Math.min(p.wedges.length, wedgesToWin)}/{wedgesToWin} {wedgesToWin === 1 ? 'emblème' : 'emblèmes'}</div>
                     <div className="opacity-80">{p.score} pts</div>
                   </div>
                 </div>

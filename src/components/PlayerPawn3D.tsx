@@ -41,6 +41,8 @@ interface PlayerPawn3DProps {
   reducedMotion: boolean;
   /** Rang du pion sur une case très occupée (0 derrière, 1 devant), sinon `null`. */
   crowdedRow?: 0 | 1 | null;
+  /** Part du haut du plateau que le cadre rogne. */
+  croppedTop?: number;
   /** Pendant le choix de la case, les pions des autres laissent voir le plateau. */
   isFaded?: boolean;
   /** Les six catégories du plateau, dans l'ordre des parts du porte-camemberts. */
@@ -68,6 +70,7 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
   stackIndex,
   reducedMotion,
   crowdedRow = null,
+  croppedTop = 0,
   isFaded = false,
   wedgeOrder = PAWN_WEDGE_ORDER
 }) => {
@@ -115,9 +118,14 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
 
   const pathTiles = travelPath && travelPath.length > 1 ? travelPath : null;
   const framesX = (pathTiles || [currentTile as BoardTile]).map(tile => toPx(tile.x) - size / 2 + fanPx);
-  const framesY = (pathTiles || [currentTile as BoardTile]).map(
-    tile => toPx(tile.y) - groundY - stackLiftPx
-  );
+  // Sur la case du haut, le pion debout dépasse du cadre et perdait la tête : il descend
+  // alors juste assez pour tenir, et le second rang garde son écart avec le premier.
+  const pawnHeight = style === 'question' ? size * 1.5 : size * 0.97;
+  const highestY = croppedTop * boardPx + pawnHeight - groundY + (crowdedRow === 1 ? size * 0.8 : 0);
+  const restingY = (tile: BoardTile) => toPx(tile.y) - groundY - stackLiftPx;
+  const framesY = (pathTiles || [currentTile as BoardTile]).map(tile => Math.max(highestY, restingY(tile)));
+  // La flèche n'a plus de place au-dessus : elle passe à côté de la tête.
+  const isUnderEdge = restingY(currentTile as BoardTile) < highestY + size * 0.24;
   const stepCount = pathTiles ? pathTiles.length - 1 : 0;
   const travelDuration = (stepCount * PAWN_STEP_MS) / 1000;
   const travelTimes = pathTiles
@@ -445,7 +453,9 @@ export const PlayerPawn3D: React.FC<PlayerPawn3DProps> = ({
           {isActive && (
             <div
               className="absolute flex flex-col items-center"
-              style={{ left: 0, right: 0, top: style === 'question' ? groundY - size * 1.74 : -size * 0.26 }}
+              style={isUnderEdge
+                ? { left: size * 1.05, top: style === 'question' ? groundY - size * 1.2 : size * 0.3 }
+                : { left: 0, right: 0, top: style === 'question' ? groundY - size * 1.74 : -size * 0.26 }}
             >
               <div
                 className="rounded-full px-1.5 py-0.5 font-black text-slate-950 shadow-lg"

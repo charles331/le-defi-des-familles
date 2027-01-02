@@ -129,7 +129,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
         <nav aria-label="Commandes de la partie" className="relative flex shrink-0 items-center gap-2">
           <button
             onClick={handleCopyInviteLink}
-            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-1.5 font-mono text-[15px] font-bold text-amber-300"
+            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-slate-900 px-1 font-mono text-[14px] tracking-tight font-bold text-amber-300"
             title="Copier le lien d'invitation avec le code"
           >
             <span className="truncate">{gameState.roomCode}</span>
@@ -365,7 +365,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                         <div>
                           <div className="font-bold text-xs">{p.name} {p.isHost && '👑'}</div>
                           <div className="text-xs text-slate-400">
-                            Difficulté : {p.difficulty} | Emblèmes : {p.wedges.length}/{gameState.settings.wedgesToWin}
+                            Difficulté : {p.difficulty} | Emblèmes : {Math.min(p.wedges.length, gameState.settings.wedgesToWin)}/{gameState.settings.wedgesToWin}
                             {!p.isConnected && ' · déconnecté'}
                           </div>
                         </div>
@@ -475,7 +475,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
                         )}
                       </div>
                       <div className="text-xs text-slate-400">
-                        Difficulté : {candidate.difficulty} | Emblèmes : {candidate.wedges.length}/{gameState.settings.wedgesToWin}
+                        Difficulté : {candidate.difficulty} | Emblèmes : {Math.min(candidate.wedges.length, gameState.settings.wedgesToWin)}/{gameState.settings.wedgesToWin}
                       </div>
                     </div>
                   </button>
