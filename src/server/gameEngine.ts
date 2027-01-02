@@ -5,21 +5,11 @@ import { cardReaderId } from './turnRoles';
 import { VERDICT_GRACE_MS } from './verdictRevision';
 
 /**
- * Les cases que le dé permet d'atteindre.
- *
- * Une ville pas encore gagnée se rejoint sans compte exact : on y entre dès que le dé suffit,
- * et l'on s'y arrête (ADR 0019). Gagnée, elle redevient une case comme une autre, qu'on
- * traverse — sinon elle barrerait la route à celui qui n'a plus rien à y faire.
+ * Les cases que le dé permet d'atteindre, au compte exact — ville comprise. On y entrait dès que
+ * le dé suffisait : trois lancers sur quatre en ouvraient une (ADR 0019).
  */
-export function calculateMoves(
-  startTileId: number,
-  steps: number,
-  board: BoardConfig,
-  wonCities: readonly number[] = [],
-): number[] {
+export function calculateMoves(startTileId: number, steps: number, board: BoardConfig): number[] {
   let paths: number[][] = [[startTileId]];
-  const openCities = new Set(board.tiles.filter(tile => isOpenCity(tile, wonCities)).map(tile => tile.id));
-  const reachedCities = new Set<number>();
 
   for (let step = 0; step < steps; step += 1) {
     const nextPaths: number[][] = [];
@@ -28,14 +18,13 @@ export function calculateMoves(
       const tile = board.tiles.find(candidate => candidate.id === currentId);
       for (const nextId of tile?.nextTileIds ?? []) {
         if (currentPath.length > 1 && nextId === currentPath[currentPath.length - 2]) continue;
-        if (openCities.has(nextId)) reachedCities.add(nextId);
-        else nextPaths.push([...currentPath, nextId]);
+        nextPaths.push([...currentPath, nextId]);
       }
     }
     paths = nextPaths;
   }
 
-  const destinations = [...new Set([...reachedCities, ...paths.map(currentPath => currentPath[currentPath.length - 1])])];
+  const destinations = [...new Set(paths.map(currentPath => currentPath[currentPath.length - 1]))];
   return destinations.length > 0 ? destinations : [startTileId];
 }
 

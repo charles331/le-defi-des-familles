@@ -16,7 +16,7 @@ def rue(a0, b0, a1, b1): RUES.append(1); plaque(route, (a0 + a1) / 2, (b0 + b1) 
 for s in (-1, 1):
     for t in (-1, 1): rue(s * 1, t * L, s * 5.3, t * L)
     rue(s * 3.66, -L, s * 3.66, L); rue(s * K, -L, s * K, L)
-rue(-K, 0, K, 0); rue(0, -2, 0, 2)
+rue(-K, 0, K, 0)
 ENMAIL = dalle(); BORD = pierre('#d8cdb6', '#bfb298', 8)
 def case(a, b): x, y = P(a, b); CASES.append((a, b, x, y)); pave_rond(BORD, COTE, COTE, .2, x, y, .08, .1, .035); pave_rond(ENMAIL, COTE * .88, COTE * .88, .035, x, y, .272, .075, .014)
 for b in (L, -L):

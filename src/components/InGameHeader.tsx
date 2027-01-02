@@ -544,7 +544,7 @@ export const InGameHeader: React.FC<InGameHeaderProps> = ({
               <p>2. 🎲 <strong>Lancez le dé</strong> à votre tour pour avancer sur le plateau.</p>
               <p>3. ❓ <strong>Répondez à la question</strong> de la case où vous atterrissez. Chaque joueur a une difficulté adaptée à son âge.</p>
               {gameState.settings.boardType === 'cities' ? (
-                <p>4. ⭐ <strong>Gagnez un emblème par ville</strong> : entrez-y dès que le dé suffit, choisissez une catégorie qui vous manque et répondez juste. Votre fanion y reste, et la ville ne vous rapporte plus rien.</p>
+                <p>4. ⭐ <strong>Gagnez un emblème par ville</strong> : arrivez pile dessus, choisissez une catégorie qui vous manque et répondez juste. Votre fanion y reste, et la ville ne vous rapporte plus rien.</p>
               ) : (
                 <p>4. ⭐ <strong>Gagnez des emblèmes</strong> en répondant correctement sur une case au bord doré.</p>
               )}

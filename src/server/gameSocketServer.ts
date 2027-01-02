@@ -1426,7 +1426,7 @@ export function attachGameSocketServer(
 
       // Calculate possible movement destination tile IDs
       const currentTile = board.tiles.find(t => t.id === activePlayer.currentTileId) || board.tiles[0];
-      const possibleMoves = calculateMoves(currentTile.id, dice, board, activePlayer.wonCities);
+      const possibleMoves = calculateMoves(currentTile.id, dice, board);
 
       // Compute possible destination tiles; movement will be executed via 'move-player'
       room.gameState.possibleMoves = possibleMoves;

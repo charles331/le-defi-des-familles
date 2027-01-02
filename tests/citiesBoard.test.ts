@@ -44,22 +44,25 @@ test('chaque case a sa place dans les deux dessins, qui existent', () => {
   }
 });
 
-test('on entre dans une ville dès que le dé suffit, et l’on s’y arrête', () => {
-  const beside = board.tiles[cities[0]].nextTileIds[0];
-  for (const dice of [1, 3, 6]) assert.ok(calculateMoves(beside, dice, board).includes(cities[0]));
-  // Une fois gagnée, elle se traverse comme une case ordinaire.
-  const moves = calculateMoves(beside, 2, board, [cities[0]]);
-  assert.ok(!moves.includes(cities[0]));
-  assert.ok(moves.includes(board.tiles[cities[0]].nextTileIds[1]));
+test('on n’entre dans une ville qu’au compte exact', () => {
+  const [city] = cities;
+  const beside = board.tiles[city].nextTileIds[0];
+  assert.ok(calculateMoves(beside, 1, board).includes(city));
+  for (const dice of [2, 3]) assert.ok(!calculateMoves(beside, dice, board).includes(city), `dé ${dice}`);
 });
 
-test('le chemin dessiné ne traverse pas une ville pour en rejoindre une autre', () => {
+test('aucun premier lancer ne mène dans une ville', () => {
+  for (let dice = 1; dice <= 6; dice += 1) {
+    assert.ok(!calculateMoves(0, dice, board).some(id => cities.includes(id)), `dé ${dice}`);
+  }
+});
+
+test('le chemin dessiné compte autant de cases que le dé', () => {
   for (const start of board.tiles) {
     for (let dice = 1; dice <= 6; dice += 1) {
       for (const destination of calculateMoves(start.id, dice, board)) {
-        const path = findTilePath(board.tiles, start.id, destination, dice);
-        assert.ok(path.length - 1 <= dice, `${start.id} → ${destination}`);
-        assert.ok(!path.slice(1, -1).some(id => cities.includes(id)), `${start.id} → ${destination}`);
+        if (destination === start.id) continue;
+        assert.equal(findTilePath(board.tiles, start.id, destination, dice).length - 1, dice, `${start.id} → ${destination}`);
       }
     }
   }
@@ -107,11 +110,11 @@ test('le Joker ne se dépense pas dans une ville, qui donne déjà son emblème'
   assert.equal(jokerBlock(state), null);
 });
 
-test('le Grand saut entre aussi dans les villes sans compte exact', () => {
+test('le Grand saut entre dans une ville au double du dé', () => {
   const state = createGameState({
-    settings: { ...settings, enableBonuses: true }, phase: 'moving', diceValue: 4, possibleMoves: [],
+    settings: { ...settings, enableBonuses: true }, phase: 'moving', diceValue: 2, possibleMoves: [],
   });
-  state.players[0] = { ...createPlayer('host'), currentTileId: 0, bonuses: { big_leap: 1 } };
+  state.players[0] = { ...createPlayer('host'), currentTileId: cities[0], bonuses: { big_leap: 1 } };
   assert.ok(useLeapBonus(state, board));
   assert.ok(state.possibleMoves.some(id => cities.includes(id)));
 });

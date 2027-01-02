@@ -18,12 +18,14 @@ const PATHS: Spot[][] = [
   ['A', 'g0', 'g1', 'g2', 'C'],
   ['B', 'd0', 'd1', 'd2', 'D'],
   ['g1', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'd1'],
-  ['M', 'm4', 'N'],
   ['h1', 'x1', 'm1', 'y1', 'b1'],
   ['h4', 'x2', 'm7', 'y2', 'b4'],
 ];
 
-/** Le carrefour du milieu porte le numéro 0 : c'est de là que tout pion démarre. */
+/**
+ * La case du milieu porte le numéro 0 : c'est de là que tout pion démarre. Aucune rue n'y monte
+ * vers les villes voisines : un seul dé suffisait à y entrer.
+ */
 const ORDER: Spot[] = [
   'm4', 'm0', 'm1', 'm2', 'm3', 'm5', 'm6', 'm7', 'm8',
   'h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5',

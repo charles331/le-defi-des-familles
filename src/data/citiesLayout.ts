@@ -5,7 +5,7 @@
  * hauteur. `tile` : le côté d'une case, en part du petit côté de l'image.
  */
 export const CITIES_ART = {
-  folder: '/plateau/2',
+  folder: '/plateau/3',
   views: {
     portrait: {
       ratio: 0.6417,

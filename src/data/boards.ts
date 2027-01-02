@@ -319,7 +319,7 @@ export const BOARD_PRESETS: Record<BoardType, BoardConfig> = {
     id: 'cities',
     name: 'Les Six Villes',
     description: 'Un emblème à gagner par ville, puis la Dernière Manche où toute la famille joue.',
-    suggestedDuration: '25-50 min',
+    suggestedDuration: '35-65 min',
     layout: 'cities',
     tiles: generateCitiesBoard(DEFAULT_BOARD_CATEGORIES)
   },
@@ -401,11 +401,10 @@ export function findTilePath(
   tiles.forEach(tile => byId.set(tile.id, tile));
   if (!byId.has(fromId) || !byId.has(toId)) return [toId];
 
-  // Une ville arrête le pion, même si le dé disait plus : on y va par les rues, au plus court.
   const isCity = (id: number) => byId.get(id)?.type === 'city';
 
   // 1. Exact walk of `steps` tiles, mirroring the server's move calculation.
-  if (steps && steps > 0 && steps <= 8 && !isCity(toId)) {
+  if (steps && steps > 0 && steps <= 8) {
     let walks: number[][] = [[fromId]];
 
     for (let step = 0; step < steps; step++) {
@@ -442,7 +441,6 @@ export function findTilePath(
 
     for (const nextId of current.nextTileIds) {
       if (visited.has(nextId)) continue;
-      if (isCity(toId) && nextId !== toId && isCity(nextId)) continue;
       visited.add(nextId);
       cameFrom.set(nextId, currentId);
       queue.push(nextId);

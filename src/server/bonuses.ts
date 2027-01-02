@@ -297,7 +297,7 @@ export function useLeapBonus(state: GameState, board: BoardConfig): boolean {
   if (!player || bonusCount(player, BIG_LEAP_BONUS) < 1) return false;
 
   const steps = (dice as number) * 2;
-  const destinations = calculateMoves(player.currentTileId, steps, board, player.wonCities);
+  const destinations = calculateMoves(player.currentTileId, steps, board);
   const opensSomething = destinations.some(id => !state.possibleMoves.includes(id));
   if (!opensSomething) return false;
 

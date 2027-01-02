@@ -8,7 +8,7 @@ Une image modifiée change de dossier (VERSION) : elles se gardent un an dans le
 """
 import json, os, subprocess, sys
 from PIL import Image
-VERSION = 2; LARGEUR = {'portrait': 1080, 'paysage': 2000}; ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.join(ICI, '../..'); T = os.path.abspath(sys.argv[1]); os.makedirs(T, exist_ok=True)
+VERSION = 3; LARGEUR = {'portrait': 1080, 'paysage': 2000}; ICI = os.path.dirname(os.path.abspath(__file__)); RACINE = os.path.join(ICI, '../..'); T = os.path.abspath(sys.argv[1]); os.makedirs(T, exist_ok=True)
 SORTIE = os.path.join(RACINE, 'public/plateau', str(VERSION)); os.makedirs(SORTIE, exist_ok=True)
 E, K, L = 1.22, 6.33, 3.15; NOM = {}
 def nom(n, a, b): NOM[f'{a:.2f},{b:.2f}'] = n
