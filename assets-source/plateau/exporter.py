@@ -23,11 +23,15 @@ for vue, large in LARGEUR.items():
     png = os.path.join(T, vue + '.png')
     if 'deja' not in sys.argv or not os.path.exists(png): subprocess.run([sys.executable, os.path.join(ICI, 'plateau.py'), vue, str(large), '64', png, str(IMAGES)], check=True)
     fond = Image.open(png).convert('RGBA'); d = json.load(open(png.replace('.png', '.json'))); W, H = d['taille']; complet = fond.copy(); mobiles = []
+    # Rien de mobile sur une case ni sur une étoile : le jeu les colorie, une ombre de passage y laisserait la pierre nue.
+    yy, xx = np.mgrid[0:H, 0:W]; cases = np.zeros((H, W), bool)
+    for k, places in ((.53, d['cases']), (.74, d['villes'])):
+        for u, v in places.values(): r = k * d['tile'] * min(W, H); cases |= ((xx - u * W) / r) ** 2 + ((yy - v * H) / (r * .82)) ** 2 < 1
     fond.save(os.path.join(SORTIE, f'fond-{vue}.webp'), quality=82, method=6, alpha_quality=90)
     for nom, (x0, y0, x1, y1) in d['mobiles'].items():
         w, h = x1 - x0, y1 - y0; carre = fond.crop((x0, y0, x1, y1)); planche = Image.new('RGBA', (w * COLONNES, h * (IMAGES // COLONNES)))
         for i in range(IMAGES):
-            im = Image.open(png.replace('.png', f'-{nom}-{i:02d}.png')).convert('RGBA').resize((w, h)); t = np.array(im); m = differe(carre, im); t[~m] = 0; im = Image.fromarray(t); planche.paste(im, (i % COLONNES * w, i // COLONNES * h))
+            im = Image.open(png.replace('.png', f'-{nom}-{i:02d}.png')).convert('RGBA').resize((w, h)); t = np.array(im); m = differe(carre, im) & ~cases[y0:y1, x0:x1]; t[~m] = 0; im = Image.fromarray(t); planche.paste(im, (i % COLONNES * w, i // COLONNES * h))
             if i == 0: complet.paste(im, (x0, y0), Image.fromarray((m * 255).astype('uint8')))
         planche.save(os.path.join(SORTIE, f'{nom}-{vue}.webp'), quality=72, method=6, alpha_quality=80); mobiles.append(f"        {{ name: '{nom}', x: {x0}, y: {y0}, width: {w}, height: {h} }},\n")
     if vue == 'paysage': complet.resize((800, round(800 * H / W)), Image.LANCZOS).save(os.path.join(SORTIE, 'apercu.webp'), quality=80, method=6)

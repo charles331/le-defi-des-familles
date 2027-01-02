@@ -7,7 +7,7 @@ import { GameState, BoardTile, BonusType } from '../types';
 import { buildBoard, resolveBoardCategories, resolveTilePath } from '../data/boards';
 import { CitiesView, placeCitiesTiles } from '../data/citiesBoard';
 import { CITIES_ART } from '../data/citiesLayout';
-import { CitiesTiles } from './CitiesTiles';
+import { CitiesTiles, CityWinners } from './CitiesTiles';
 import { LivingCities } from './LivingCities';
 import { BoardBackdrop, BoardGradients, PrizeBadge, WheelTile, smoothPath, tileColor, tileIconOf } from './boardDrawing';
 import { CATEGORIES } from '../data/categories';
@@ -824,7 +824,6 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               <CitiesTiles
                 tiles={tiles}
                 side={CITIES_ART.views[view].tile * 1000 * unit}
-                players={gameState.players}
                 themes={gameState.cityThemes ?? {}}
                 lit={isChoosing ? gameState.possibleMoves : null}
               />
@@ -940,12 +939,17 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           </svg>
 
           {isCities && (
+            <>
             <LivingCities
               view={view}
               isContinuous={isTableScreen}
               isStill={reducedMotion || gameState.isPaused === true || gameState.phase === 'question'}
               wakeKey={`${gameState.activePlayerIndex}_${gameState.phase}`}
             />
+            <svg viewBox={`0 0 1000 ${1000 / ratio}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              <CityWinners tiles={tiles} side={CITIES_ART.views[view].tile * 1000 * unit} players={gameState.players} />
+            </svg>
+            </>
           )}
 
           {/* -------------------------------------------------------- 3D pawns */}

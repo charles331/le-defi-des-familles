@@ -26,7 +26,7 @@ export const BoardPreview: React.FC<{ type: BoardType; categories: CategoryId[] 
       {isCities ? (
         <>
           <image href={`${CITIES_ART.folder}/apercu.webp`} width={1000} height={height} preserveAspectRatio="none" />
-          <CitiesTiles tiles={placeCitiesTiles(board.tiles, 'paysage')} side={side * height} players={[]} themes={{}} lit={null} />
+          <CitiesTiles tiles={placeCitiesTiles(board.tiles, 'paysage')} side={side * height} themes={{}} lit={null} />
         </>
       ) : (
         <>
