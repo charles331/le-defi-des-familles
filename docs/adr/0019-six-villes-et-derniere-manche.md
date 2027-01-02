@@ -25,11 +25,24 @@ de ville, et une finale où tout le monde joue.
   sur dix en simulation ; le tour de table ne servait plus à rien.
 - **Sur un seul appareil**, on se le passe, et chaque chrono ne part que quand son joueur ouvre
   sa carte. Les verdicts tombent ensemble.
-- **Le décor est une image**, comme le pion (ADR 0018) : deux WebP d'environ 110 Ko, exportés de
+- **Le décor est une image**, comme le pion (ADR 0018) : deux WebP, exportés de
   `assets-source/plateau/`. Le même export écrit `citiesLayout.ts`, la position de chaque case
   dans l'image. Les couleurs, qui dépendent des catégories de la partie, et les fanions sont
   dessinés par-dessus.
 - **Les anciens plateaux restent au choix de l'organisateur**, avec leurs règles et leur fin.
+
+## Révision — Une maquette plutôt qu'un jouet
+
+Premier retour des joueurs : « le plateau n'est pas assez réaliste ». Le décor était rendu en
+temps réel (three.js), en aplats de couleur. Il est refait sous Blender, en lancer de rayons :
+pierre, brique, tuiles, herbe brin à brin, eau, bois, soleil et ombres douces. Cases, chemins et
+règles ne bougent pas.
+
+- **Matières calculées, aucune photo ni modèle récupéré** : rien à créditer ni à licencier.
+- **La couleur des cases se multiplie à la pierre** au lieu de la recouvrir : un aplat posé sur un
+  décor réaliste se voyait comme un autocollant.
+- **Les images pèsent plus lourd**, chargées une fois et gardées un an. Le jeu, lui, ne
+  calcule toujours aucune 3D.
 
 ## Conséquences
 

@@ -243,7 +243,9 @@ Points de vigilance connus :
 - Le plateau par défaut est celui des **Six Villes** (ADR 0019), un rectangle : mille unités y
   font la largeur **et** la hauteur ne vaut pas mille. Une taille suit `scalePx` ou `unit`, jamais
   `boardPx` ; le dé lit son point de repos dans `diceTable`. Le décor et `citiesLayout.ts` sortent
-  ensemble de `assets-source/plateau/exporter.cjs` : ne pas éditer l'un sans l'autre.
+  ensemble de `assets-source/plateau/exporter.py` (Blender) : ne pas éditer l'un sans l'autre. La couleur d'une case
+  se **multiplie** à la pierre du décor : image et cases doivent rester dans le même SVG, et un
+  groupe opaque à moins de 1 isole le mélange.
 - En ville, la phase `city` attend le choix d'une catégorie ; `cityCategory` décrit *cette* carte
   et `wonCities` les villes déjà gagnées. Un effet de plus y entre dans `answerUndo.before`.
 - La Dernière Manche (`src/server/finale.ts`) se joue **à tous en même temps** : il n'y a ni

@@ -28,7 +28,7 @@ export const CitiesTiles: React.FC<{
   /** Les destinations possibles ; les autres cases s'effacent. */
   lit: number[] | null;
 }> = ({ tiles, side, players, lit }) => {
-  const width = side * 0.86;
+  const width = side * 0.83;
   const height = width * SQUASH;
   const icon = side * 0.5;
   return (
@@ -55,22 +55,29 @@ export const CitiesTiles: React.FC<{
         }
         const { color, ink, Icon } = faceOf(tile);
         return (
-          <g key={`case_${tile.id}`} opacity={lit && !lit.includes(tile.id) ? 0.5 : 1} className="transition-opacity duration-300">
-            <rect x={tile.x - width / 2} y={tile.y - height / 2} width={width} height={height} rx={side * 0.09} fill={color} />
+          <g key={`case_${tile.id}`} opacity={lit && !lit.includes(tile.id) ? 0.5 : undefined}>
+            {/* Multipliée, la couleur teinte la pierre sans en cacher le grain ni l'ombre. */}
             <rect
-              x={tile.x - width / 2 + side * 0.02}
-              y={tile.y - height / 2 + side * 0.02}
-              width={width - side * 0.04}
-              height={height - side * 0.04}
-              rx={side * 0.08}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth={side * 0.025}
-              opacity={0.35}
+              x={tile.x - width / 2}
+              y={tile.y - height / 2}
+              width={width}
+              height={height}
+              rx={side * 0.07}
+              fill={color}
+              style={{ mixBlendMode: 'multiply' }}
             />
-            <g transform={`translate(${tile.x - icon / 2} ${tile.y - (icon * SQUASH) / 2}) scale(1 ${SQUASH})`}>
-              <Icon size={icon} color={ink} strokeWidth={2.4} />
-            </g>
+            {[
+              { dy: side * 0.018, stroke: ink === '#FFFFFF' ? '#0B1220' : '#FFFFFF', opacity: 0.35 },
+              { dy: 0, stroke: ink, opacity: 1 },
+            ].map(layer => (
+              <g
+                key={layer.dy}
+                opacity={layer.opacity}
+                transform={`translate(${tile.x - icon / 2} ${tile.y - (icon * SQUASH) / 2 + layer.dy}) scale(1 ${SQUASH})`}
+              >
+                <Icon size={icon} color={layer.stroke} strokeWidth={2.4} />
+              </g>
+            ))}
           </g>
         );
       })}

@@ -13,3 +13,4 @@ scripts/tmp/
 
 # Espace de travail local de Claude Code (copies de travail des agents, réglages de session).
 .claude/
+__pycache__/

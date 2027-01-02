@@ -997,14 +997,6 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           animate={camera}
           transition={{ duration: reducedMotion ? 0 : 0.7, ease: EASE_OUT_SOFT }}
         >
-          {isCities && (
-            <img
-              src={`${CITIES_ART.folder}/fond-${view}.webp`}
-              alt=""
-              draggable={false}
-              className="pointer-events-none absolute inset-0 h-full w-full select-none"
-            />
-          )}
           <svg
             viewBox={`0 0 1000 ${1000 / ratio}`}
             className="absolute inset-0 h-full w-full"
@@ -1038,6 +1030,10 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               </marker>
             </defs>
 
+            {/* Le décor vit dans le même dessin que les cases : leur couleur s'y mélange à la pierre. */}
+            {isCities && (
+              <image href={`${CITIES_ART.folder}/fond-${view}.webp`} width={1000} height={1000 / ratio} preserveAspectRatio="none" />
+            )}
             {!isCities && <BoardBackdrop config={boardConfig} categories={boardCategories} />}
 
             {/* Glow bed of the previewed trajectory, under the tiles */}
