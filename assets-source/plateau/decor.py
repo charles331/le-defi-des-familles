@@ -27,7 +27,9 @@ def maison(x, y, m, h=.75, w=.46, d=.5, toit=None, rz=0.):
         fen(0, f - .002, h + .06, .065, .1, True); porte(-w * .2, f, .1, .19, peint(alea.choice(['#23402f', '#1f3550', '#5a1f1c', '#3a2417']), .4)); fen(w * .2, f, .07, .1, .1)
         boite(CALC, w + .012, d + .012, .035, r=.004); boite(m, .07, .07, .22, w * .26, d * .2, h + .08, .004); boite(CALC2, .085, .085, .018, w * .26, d * .2, h + .3, .003)
 def fleche(m, r, h, x, y, z, n=8): tube(m, r, .002, h, x, y, z, n); boule(or_(), r * .22 + .008, x, y, z + h, sub=2)
-def drapeau(c, x, y, z, h=.4): tube(CADRE, .009, .007, h, x, y, z, 8); boite(peint(c, .7), .2, .006, .12, x + .105, y, z + h - .13, .002)
+def drapeau(c, x, y, z, h=.4):
+    tube(CADRE, .009, .007, h, x, y, z, 8); 
+    with Dans(x, y, z + h - .1), Anime(lambda t, f=alea.random(): Matrix.Rotation(-.15 + .55 * math.sin(2 * PI * (t + f)), 4, 'Z') @ Matrix.Rotation(.12 * math.sin(4 * PI * (t + f)), 4, 'Y')): boite(peint(c, .7), .3, .008, .17, .155, 0, -.085, .002)
 
 # ------------------------------------------------------------------ arbres
 def _couronne(blobs, n, t):
@@ -66,6 +68,10 @@ def lampadaire(x, y, z=0):
     f = peint('#1d2a26', .35, .6); tube(f, .022, .014, .05, x, y, z, 10); tube(f, .009, .007, .36, x, y, z, 8); tube(verre('#ffe2a0', 1.5), .022, .03, .055, x, y, z + .36, 8); tube(f, .038, .004, .035, x, y, z + .415, 8)
 def passant(x, y, z=0, c='#a33', k=1.):
     with Dans(x, y, z, k, alea.uniform(0, 6)): tube(peint('#2c3345', .8), .022, .026, .07, n=10); tube(peint(c, .8), .032, .02, .085, z=.065, n=12); boule(peint('#d9a47c', .6), .022, 0, 0, .172, sub=2); boule(peint(alea.choice(['#3a2417', '#1c1a1a', '#b98a45']), .8), .0225, 0, .004, .178, sub=2)
+def flane(x, y, z=0, c='#a33', k=1.):
+    """Une figurine qui va et vient en sautillant, comme un pion qu'une main déplacerait."""
+    a, f = alea.uniform(0, 6.28), alea.random()
+    with Anime(lambda t: Matrix.Translation((.15 * math.cos(a) * math.sin(2 * PI * (t + f)), .15 * math.sin(a) * math.sin(2 * PI * (t + f)), .05 * abs(math.sin(4 * PI * (t + f)))))): passant(x, y, z, c, k)
 TON = ['#a8322d', '#2d5c9b', '#d9a32b', '#38775a', '#7a4a8c', '#e7e1d3']
 def vache(x, y, z=0, rz=0.):
     b = peint('#efe9df', .7); n = peint('#2b2523', .7)
@@ -88,7 +94,8 @@ def beffroi():
         for c in (-1, 1): boite(p, .09, .09, .26, a * .28, c * .28, 1.54); fleche(p, .06, .26, a * .28, c * .28, 1.8)
     for i in range(7): boite(p, .045, .05, .06, -.27 + i * .09, -.3, 1.555, .004)
     tube(peint('#f6f0dc', .3), .15, .15, .03, 0, -.235, 1.8, 40, rx=PI / 2); tore(or_(), .15, .014, 0, -.25, 1.8, rx=PI / 2)
-    for a, l in ((.5, .07), (-2., .11)): tige(peint('#14161c', .3), (0, -.262, 1.8), (l * math.sin(a), -.262, 1.8 + l * math.cos(a)), .006)
+    tige(peint('#14161c', .3), (0, -.262, 1.8), (.034, -.262, 1.86), .007)
+    with Dans(0, -.262, 1.8), Anime(lambda t: Matrix.Rotation(t * 2 * PI, 4, 'Y')): tige(peint('#14161c', .3), (0, 0, 0), (0, 0, .12), .007)
     for i in range(12): boite(peint('#14161c', .3), .008, .006, .02, .12 * math.sin(i * PI / 6), -.252, 1.79 + .12 * math.cos(i * PI / 6), .001)
     tube(p, .21, .19, .46, z=2.07, n=8)
     for i in range(8):
@@ -117,6 +124,7 @@ def hotel():
     tube(CALC, .2, .2, .035, 0, -.06, 1.86, 8); tube(p, .165, .012, .86, 0, -.06, 1.89, 8)
     for z, r in ((2.02, .15), (2.2, .115), (2.38, .085)): tore(CALC, r, .012, 0, -.06, z)
     boule(or_(), .05, 0, -.06, 2.76); fleche(or_(), .022, .16, 0, -.06, 2.79); porte(0, -.31, .18, .3)
+    for s, c in ((-1, '#2d5c9b'), (1, '#d9a32b')): drapeau(c, s * .91, -.3, 1.15, .4)
 def citadelle():
     roc = pierre('#8b8a84', '#5f6163', 3.2, .8, .9)
     for i, (x, y, r, h) in enumerate([(-.55, .42, .44, 1.3), (-.1, .55, .48, 1.55), (.34, .5, .48, 1.5), (.72, .38, .4, 1.15), (-.28, .2, .34, .95), (.45, .2, .3, .8)]): boule(roc, 1, x, y, h * .46, (r, r * .8, h * .56), .5, i, 3, plat=True)
@@ -137,6 +145,9 @@ def escalier():
     for s in (-1, 1):
         for i in range(18): (tige(peint('#1d2a26', .4, .5), (s * .21, -.66 + i * .072, .09 + i * .078), (s * .21, -.66 + i * .072, .2 + i * .078), .006) if i % 3 == 0 else None)
         tige(peint('#1d2a26', .4, .5), (s * .21, -.66, .2), (s * .21, .56, 1.53), .008)
+    for i in range(6):  # deux couleurs, deux rangs par boucle : chacun prend la place d'un semblable
+        def monte(t, i=i): u = ((i + 2 * t) % 6) / 6; return Matrix.Translation((0, -.62 + 1.2 * u, .17 + 1.3 * u + .03 * abs(math.sin(12 * PI * u * 1.5)))) @ Matrix.Scale(max(.01, min(1, 9 * u, 9 * (1 - u))), 4)
+        with Anime(monte): passant(0, 0, 0, ('#a8322d', '#2d5c9b')[i % 2], 1.25)
     for s in (-1, 1):
         for i, c in enumerate(h):
             H = .55 + i * .4; y = -.42 + i * .4
@@ -156,7 +167,7 @@ def port(W, D):
     for i in (0, 4, 8):
         for s in (-.18, .18): tube(pl, .018, .018, .16, -.4 + W * .5 - .1 - i * .078, -D * .5 + .2 + s, .0, 8)
     def voilier(x, y, c, rz, k=1.):
-        with Dans(x, y, .04, k, rz):
+        with Dans(x, y, .04, k, rz), Anime(lambda t: Matrix.Translation((.05 * math.sin(2 * PI * (t + k)), 0, .018 * math.sin(4 * PI * (t + k)))) @ Matrix.Rotation(.11 * math.sin(2 * PI * (t + k)), 4, 'X')):
             cq = [(-.24, .09), (-.2, .0), (.17, .0), (.3, .105)]; prisme(peint(c, .25), cq, .13, 0, -.065, 0, .018); boite(bois('#a9784a', '#855a34', 2), .36, .1, .012, .0, 0, .088); boite(BLANC, .12, .08, .05, -.08, 0, .095, .012)
             tube(bois('#8a623c', '#6b4a2c', 2), .009, .006, .68, .05, 0, .09, 8); vo = peint('#f7f3e8', .8); prisme(vo, [(0, 0), (-.27, .015), (0, .5)], .006, .04, .01, .17, rz=.2); prisme(vo, [(0, 0), (.2, 0), (0, .42)], .006, .07, -.01, .14, rz=-.18)
     voilier(-.72, .16, '#1f4e79', .3); voilier(-.16, -.08, '#a8322d', -.25, .85)
@@ -175,14 +186,17 @@ def port(W, D):
 def fete():
     a_ = peint('#f3efe6', .3, .3); ro = peint('#c8365c', .3, .2); bl = peint('#2f4d84', .3, .3)
     with Dans(.14, .1, 1.12, rz=.16):
-        for y in (-.13, .13):
-            tore(ro, .82, .024, 0, y, 0, rx=PI / 2); tore(a_, .6, .012, 0, y, 0, rx=PI / 2)
-            for i in range(16): a = i * PI / 8; tige(a_, (.08 * math.cos(a), y, .08 * math.sin(a)), (.82 * math.cos(a), y, .82 * math.sin(a)), .008)
-            for i in range(32): a = i * PI / 16; boule(verre('#ffe0a0', 2.5), .016, .82 * math.cos(a), y * 1.24, .82 * math.sin(a), sub=2)
+        # Quatre crans de cabine par boucle : les couleurs reviennent à leur place.
+        with Anime(lambda t: Matrix.Rotation(t * 2 * PI / 3, 4, 'Y')):
+            for y in (-.13, .13):
+                tore(ro, .82, .024, 0, y, 0, rx=PI / 2); tore(a_, .6, .012, 0, y, 0, rx=PI / 2)
+                for i in range(12): a = i * PI / 6; tige(a_, (.08 * math.cos(a), y, .08 * math.sin(a)), (.82 * math.cos(a), y, .82 * math.sin(a)), .008)
+                for i in range(24): a = i * PI / 12; boule(verre('#ffe0a0', 2.5), .016, .82 * math.cos(a), y * 1.24, .82 * math.sin(a), sub=2)
         for i in range(12):
-            a = i * PI / 6 + .13; x, z = .82 * math.cos(a), .82 * math.sin(a); tige(a_, (x, -.15, z), (x, .15, z), .01); c = peint(['#d9a32b', '#2d6ca8', '#3a8a5a', '#c8502d'][i % 4], .35)
-            tube(c, .06, .085, .09, x, 0, z - .2, 14); tube(c, .095, .01, .06, x, 0, z - .04, 14)
-            for s in (-1, 1): tige(a_, (x + s * .06, 0, z - .11), (x + s * .06, 0, z - .03), .005)
+            a = i * PI / 6 + .13; x, z = .82 * math.cos(a), .82 * math.sin(a); c = peint(['#d9a32b', '#2d6ca8', '#3a8a5a', '#c8502d'][i % 4], .35)
+            with Anime(lambda t, a=a, x=x, z=z: Matrix.Translation((.82 * math.cos(a - t * 2 * PI / 3) - x, 0, .82 * math.sin(a - t * 2 * PI / 3) - z))):
+                tige(a_, (x, -.15, z), (x, .15, z), .01); tube(c, .06, .085, .09, x, 0, z - .2, 14); tube(c, .095, .01, .06, x, 0, z - .04, 14)
+                for s in (-1, 1): tige(a_, (x + s * .06, 0, z - .11), (x + s * .06, 0, z - .03), .005)
         tige(or_(), (0, -.2, 0), (0, .2, 0), .085)
         for s in (-1, 1):
             for y in (-.23, .23): tige(bl, (0, y, 0), (s * .5, y * 1.25, -1.1), .03)
@@ -211,11 +225,12 @@ def moulin():
     tige(b, (0, -.1, .98), (0, -.4, .95), .028)
     with Dans(0, -.4, .95, rx=-.05, ry=.42):
         boule(or_(), .035, 0, -.02, 0)
-        for i in range(4):
-            with Dans(ry=i * PI / 2):
-                boite(b, .026, .02, .74, 0, 0, 0, .003); boite(peint('#efe6d2', .85), .13, .006, .54, .075, 0, .17, .001)
-                for j in range(8): boite(b, .15, .012, .01, .07, -.004, .17 + j * .077, .001)
-                for u in (.07, .14): boite(b, .009, .012, .55, u, -.004, .17, .001)
+        with Anime(lambda t: Matrix.Rotation(t * PI / 2, 4, 'Y')):
+            for i in range(4):
+                with Dans(ry=i * PI / 2):
+                    boite(b, .026, .02, .74, 0, 0, 0, .003); boite(peint('#efe6d2', .85), .13, .006, .54, .075, 0, .17, .001)
+                    for j in range(8): boite(b, .15, .012, .01, .07, -.004, .17 + j * .077, .001)
+                    for u in (.07, .14): boite(b, .009, .012, .55, u, -.004, .17, .001)
 def ballon(z=1.5):
     def f(c):
         def g(bm):

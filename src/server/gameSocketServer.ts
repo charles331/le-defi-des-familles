@@ -6,7 +6,7 @@ import { QUESTIONS_DATABASE } from '../data/questions';
 import { BOARD_CATEGORY_COUNT, buildBoard, resolveBoardCategories } from '../data/boards';
 import { answerFinale, continueFinale, finaleDueAt, openFinaleCard, settleFinaleRound } from './finale';
 import { ADVICE_MIN_INTERVAL_MS, giveAdvice, useHelpFriendBonus } from './friendHelp';
-import { advanceTurn, calculateMoves, isOpenCity, removePlayerFromGame, resetGameForNewRound, resolveAnswer, togglePauseState } from './gameEngine';
+import { advanceTurn, calculateMoves, cityChoices, removePlayerFromGame, resetGameForNewRound, resolveAnswer, togglePauseState } from './gameEngine';
 import {
   beginFirstPlayerDraw,
   pendingRollers,
@@ -1483,8 +1483,15 @@ export function attachGameSocketServer(
         return;
       }
 
-      // Dans une ville, c'est le joueur qui choisit sa catégorie, parmi celles qui lui manquent.
-      if (isOpenCity(tile, activePlayer.wonCities)) {
+      // Une ville libre laisse choisir ; une ville au thème fixé, ou un seul choix possible,
+      // donne sa carte sans rien demander.
+      const choices = cityChoices(room.gameState, tile, activePlayer);
+      if (choices.length === 1) {
+        room.gameState.cityCategory = choices[0];
+        dealCard(room, choices[0]);
+        return;
+      }
+      if (choices.length > 1) {
         room.gameState.phase = 'city';
         room.gameState.lastQuestionRecap = null;
         emitGameState(room);
@@ -1506,7 +1513,7 @@ export function attachGameSocketServer(
         ? room.settings.selectedCategories 
         : ['histoire', 'geographie', 'cinema', 'sciences', 'art', 'sports', 'popculture', 'gastronomie'];
 
-      const categoryId = tile.categoryId || validCategories[Math.floor(Math.random() * validCategories.length)];
+      const categoryId = tile.categoryId || room.gameState.cityThemes?.[tile.id] || validCategories[Math.floor(Math.random() * validCategories.length)];
       dealCard(room, categoryId as CategoryId);
     });
 
@@ -1546,8 +1553,9 @@ export function attachGameSocketServer(
       if (!room || room.gameState.phase !== 'city' || isPaused(room)) return;
       if (!isPlayerAllowedToAct(room, socket.id)) return;
       const player = room.gameState.players[room.gameState.activePlayerIndex];
-      const categoryId = resolveBoardCategories(room.gameState.boardCategories)
-        .find(candidate => candidate === data.categoryId && !player.wedges.includes(candidate));
+      const tile = buildBoard(room.settings.boardType, room.gameState.boardCategories).tiles
+        .find(candidate => candidate.id === player.currentTileId);
+      const categoryId = cityChoices(room.gameState, tile, player).find(candidate => candidate === data.categoryId);
       if (!categoryId) return;
       room.gameState.cityCategory = categoryId;
       dealCard(room, categoryId);

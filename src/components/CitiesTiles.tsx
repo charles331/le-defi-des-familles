@@ -1,7 +1,8 @@
 import React from 'react';
 import { Gift, RefreshCw } from 'lucide-react';
+import { AVATARS } from '../data/avatars';
 import { CATEGORIES } from '../data/categories';
-import { BoardTile, Player } from '../types';
+import { BoardTile, CategoryId, Player } from '../types';
 import { readableInk, safeCssColor } from '../utils/motion';
 import { CATEGORY_ICONS } from './categoryIcons';
 
@@ -18,51 +19,66 @@ function faceOf(tile: BoardTile) {
 
 /**
  * Ce que le dessin du plateau ne peut pas porter : la couleur des cases, qui dépend des six
- * catégories choisies pour la partie, et les fanions, qui s'y plantent en jouant.
+ * catégories choisies pour la partie, et qui a déjà gagné dans chaque ville.
  */
 export const CitiesTiles: React.FC<{
   tiles: BoardTile[];
   /** Côté d'une case, en unités du plateau. */
   side: number;
   players: Player[];
+  themes: Record<number, CategoryId>;
   /** Les destinations possibles ; les autres cases s'effacent. */
   lit: number[] | null;
-}> = ({ tiles, side, players, lit }) => {
-  const width = side * 0.83;
+}> = ({ tiles, side, players, themes, lit }) => {
+  const width = side * 0.84;
   const height = width * SQUASH;
   const icon = side * 0.5;
   return (
     <g>
       {tiles.map(tile => {
         if (tile.type === 'city') {
-          const flags = players.filter(player => player.wonCities?.includes(tile.id));
-          return flags.map((player, index) => {
-            const x = tile.x + (index - (flags.length - 1) / 2) * side * (flags.length > 4 ? 0.3 : 0.42);
-            const y = tile.y - side * 0.22;
-            return (
-              <g key={`fanion_${tile.id}_${player.id}`}>
-                <path d={`M${x} ${y}V${y - side * 0.56}`} stroke="#F8FAFC" strokeWidth={side * 0.05} strokeLinecap="round" />
-                <path
-                  d={`M${x} ${y - side * 0.56}l${side * 0.42} ${side * 0.15}l${-side * 0.42} ${side * 0.15}Z`}
-                  fill={safeCssColor(player.color)}
-                  stroke="#0B1220"
-                  strokeWidth={side * 0.03}
-                  strokeLinejoin="round"
-                />
-              </g>
-            );
-          });
+          const theme = themes[tile.id];
+          const themeColor = theme && CATEGORIES[theme].color;
+          const ThemeIcon = theme && CATEGORY_ICONS[theme];
+          // La tête de chaque joueur qui a déjà gagné ici, en couronne autour de l'étoile : un fanion
+          // de couleur ne disait ni à qui il était, ni ce qu'il voulait dire.
+          const winners = players.filter(player => player.wonCities?.includes(tile.id));
+          return (
+            <g key={`ville_${tile.id}`}>
+              {/* Le thème fixé par le premier gagnant remplace l'étoile, qui dit « au choix ». */}
+              {themeColor && ThemeIcon && (
+                <g>
+                  <ellipse cx={tile.x} cy={tile.y} rx={side * 0.58} ry={side * 0.58 * SQUASH} fill={themeColor} stroke={CITY_COLOR} strokeWidth={side * 0.07} />
+                  <g transform={`translate(${tile.x - side * 0.36} ${tile.y - side * 0.36 * SQUASH}) scale(1 ${SQUASH})`}>
+                    <ThemeIcon width={side * 0.72} height={side * 0.72} color={readableInk(themeColor)} strokeWidth={2.6} />
+                  </g>
+                </g>
+              )}
+              {winners.map((player, index) => {
+                const angle = ((index - (winners.length - 1) / 2) * 52 - 90) * (Math.PI / 180);
+                const x = tile.x + Math.cos(angle) * side * 0.74;
+                const y = tile.y + Math.sin(angle) * side * 0.74 * SQUASH;
+                return (
+                  <g key={`gagnee_${player.id}`}>
+                    <circle cx={x} cy={y} r={side * 0.27} fill={safeCssColor(player.color)} stroke="#FFFFFF" strokeWidth={side * 0.05} />
+                    <text x={x} y={y} dy="0.36em" textAnchor="middle" fontSize={side * 0.34}>
+                      {AVATARS.find(avatar => avatar.id === player.avatarId)?.emoji || '🦁'}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          );
         }
         const { color, ink, Icon } = faceOf(tile);
         return (
           <g key={`case_${tile.id}`} opacity={lit && !lit.includes(tile.id) ? 0.5 : undefined}>
             {/* Multipliée, la couleur teinte la pierre sans en cacher le grain ni l'ombre. */}
-            <rect
-              x={tile.x - width / 2}
-              y={tile.y - height / 2}
-              width={width}
-              height={height}
-              rx={side * 0.07}
+            <ellipse
+              cx={tile.x}
+              cy={tile.y}
+              rx={width / 2}
+              ry={height / 2}
               fill={color}
               style={{ mixBlendMode: 'multiply' }}
             />

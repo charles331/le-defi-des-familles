@@ -60,6 +60,7 @@ export function reviseVerdict(
   state.currentQuestion = undo.question;
   state.activeQuestionBonus = undo.activeQuestionBonus;
   state.cityCategory = undo.cityCategory;
+  state.cityThemes = undo.cityThemes;
   // Carte encore ouverte : le rôle a pu passer à un autre lecteur, on ne le lui reprend pas.
   if (state.phase !== 'evaluating') state.readerId = undo.readerId;
   state.winnerId = null;

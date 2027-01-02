@@ -8,7 +8,7 @@ import { CATEGORY_ICONS } from './categoryIcons';
 
 /**
  * Entré dans une ville, le joueur choisit la catégorie de sa question — donc l'emblème qu'il
- * vise. Les emblèmes déjà gagnés ne s'offrent plus : chacun n'a qu'une place sur le pion.
+ * vise. Seule une ville encore sans thème laisse choisir ; `cityChoices` décide de ce qui s'offre.
  */
 export const CityChoice: React.FC<{
   categories: CategoryId[];
@@ -40,7 +40,7 @@ export const CityChoice: React.FC<{
       >
         <div>
           <h2 className="text-2xl font-black text-white">Vous entrez en ville !</h2>
-          <p className="mt-1 text-sm font-semibold text-slate-300">Quel emblème voulez-vous gagner ?</p>
+          <p className="mt-1 text-sm font-semibold text-slate-300">Quel emblème visez-vous ? Si vous répondez juste, la ville garde ce thème pour tout le monde.</p>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           {categories.map(categoryId => {

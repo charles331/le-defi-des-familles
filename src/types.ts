@@ -81,7 +81,7 @@ export interface Player {
   difficulty: DifficultyLevel;
   wedges: CategoryId[]; // Collected pie wedges
   currentTileId: number;
-  /** Les villes où ce joueur a planté son fanion : chacune ne rapporte qu'une fois (ADR 0019). */
+  /** Les villes où ce joueur a gagné son emblème : chacune ne rapporte qu'une fois (ADR 0019). */
   wonCities?: number[];
   isHost: boolean;
   isReady: boolean;
@@ -290,6 +290,8 @@ export interface GameState {
   selectedTileId: number | null;
   /** La catégorie choisie en entrant dans une ville, pour la carte en cours. */
   cityCategory?: CategoryId | null;
+  /** Le thème de chaque ville, fixé pour toute la table par le premier qui y gagne (ADR 0019). */
+  cityThemes?: Record<number, CategoryId>;
   finale?: Finale | null;
   currentQuestion: Question | null;
   questionStartTime: number | null;
@@ -313,6 +315,7 @@ export interface GameState {
     activeQuestionBonus: ActiveQuestionBonus | null;
     before: Pick<Player, 'wedges' | 'wonCities' | 'score' | 'totalAnswersCount' | 'correctAnswersCount'>;
     cityCategory: CategoryId | null;
+    cityThemes: Record<number, CategoryId>;
     /** Fin du délai, posée quand la carte se referme. */
     closesAt: number | null;
   } | null;

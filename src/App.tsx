@@ -10,7 +10,8 @@ import {
   SeatRequestView,
 } from './types';
 import { SeatRequestBanner, SeatRequestWaiting } from './components/SeatRequests';
-import { resolveBoardCategories } from './data/boards';
+import { buildBoard, resolveBoardCategories } from './data/boards';
+import { cityChoices } from './server/gameEngine';
 import { Lobby, RoomMode } from './components/Lobby';
 import { toDeviceClock } from './utils/serverClock';
 import { jokerBlock, hidePendingPrize } from './server/bonuses';
@@ -763,7 +764,11 @@ export default function App() {
       {gameState.phase === 'city' && isMyTurn && !gameState.isPaused && activePlayer && (
         <CityChoice
           key={activePlayer.id}
-          categories={resolveBoardCategories(gameState.boardCategories).filter(category => !activePlayer.wedges.includes(category))}
+          categories={cityChoices(
+            gameState,
+            buildBoard(gameState.settings.boardType, gameState.boardCategories).tiles.find(tile => tile.id === activePlayer.currentTileId),
+            activePlayer,
+          )}
           delayMs={questionRevealDelayMs(gameState.diceValue, reducedMotion)}
           onChoose={handleChooseCityCategory}
         />

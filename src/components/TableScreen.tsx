@@ -208,7 +208,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ gameState, isCardVisib
                           ? '🦘 Grand saut ! choisit sa case sur son téléphone'
                           : 'choisit sa case sur son téléphone'
                         : gameState.phase === 'city'
-                          ? '🏙️ entre en ville et choisit sa catégorie'
+                          ? '🏙️ entre en ville et choisit son thème'
                         : 'avance…'}
                 </p>
               </div>

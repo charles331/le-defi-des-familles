@@ -12,10 +12,10 @@ de ville, et une finale où tout le monde joue.
 
 ## Décision
 
-- **37 cases, six villes** : une à chaque coin, un port et une fête foraine au milieu des grands
+- **Six villes** (le nombre de cases a changé, voir la dernière révision) : une à chaque coin, un port et une fête foraine au milieu des grands
   côtés. Debout sur un téléphone, couché sur la tablette : même graphe, deux dessins.
 - **On entre au chiffre exact** (voir la révision du rythme). On choisit alors une catégorie **pas
-  encore gagnée** : bonne réponse, l'emblème est à soi et un fanion reste planté. Une ville ne
+  encore gagnée** (le premier arrivé seulement, voir la dernière révision) : bonne réponse, l'emblème est à soi et la tête du joueur reste sur la ville. Une ville ne
   rapporte qu'une fois par joueur (`wonCities`), sans quoi on camperait devant la même.
 - **La Dernière Manche** : le premier joueur complet la lance. Tous répondent en même temps, même
   catégorie, chacun à son niveau ; une erreur coûte une vie ; le dernier debout gagne. Après six
@@ -27,8 +27,8 @@ de ville, et une finale où tout le monde joue.
   sa carte. Les verdicts tombent ensemble.
 - **Le décor est une image**, comme le pion (ADR 0018) : deux WebP, exportés de
   `assets-source/plateau/`. Le même export écrit `citiesLayout.ts`, la position de chaque case
-  dans l'image. Les couleurs, qui dépendent des catégories de la partie, et les fanions sont
-  dessinés par-dessus.
+  dans l'image. Les couleurs, qui dépendent des catégories de la partie, et les
+  têtes des gagnants sont dessinées par-dessus.
 - **Les anciens plateaux restent au choix de l'organisateur**, avec leurs règles et leur fin.
 
 ## Révision — Une maquette plutôt qu'un jouet
@@ -59,9 +59,36 @@ en visant toujours la ville la plus proche :
 La dernière est retenue. Un laissez-passer à gagner en route donnait un rythme proche, mais une
 règle de plus à expliquer ; « tomber pile dessus », tout le monde connaît.
 
+## Révision — Des routes égales, et des villes qui vivent
+
+Trois demandes : « il faut le même nombre de cases entre les villes et les routes peuvent être en
+courbe », « des villes plus petites, mais animées », et « on n'a pas compris les drapeaux ».
+
+- **Quatre cases sur chacune des sept routes**, à la même distance l'une de l'autre : la courbe sert
+  à cela, puisque deux villes ne sont pas toutes à la même distance. Simulé : trois cases donnent
+  37 / 78 cartes, **quatre 42 / 90**, cinq 58 / 118 ; quatre garde le rythme réglé juste avant.
+- **On part du port**, et non plus d'une case au milieu : elle aurait coupé une route en deux. Un
+  cinq au premier lancer ouvre une ville ; c'est un lancer sur six.
+- **34 cases**, rondes : une case carrée devait pivoter dans chaque virage.
+- **Les villes sont réduites d'un cinquième**, et la grande roue, les bateaux, le moulin, l'horloge,
+  les drapeaux et les passants bougent. Le fond est rendu sans eux ; chaque ville a sa planche de
+  24 images, où ne restent que les points qui changent. La tablette joue la boucle sans arrêt, à huit
+  images par seconde ; un téléphone six secondes, puis plus rien. Rien pendant une question, ni
+  pour qui a demandé moins d'animations.
+- **La tête du joueur remplace son fanion** sur une ville gagnée, et la légende le dit : un drapeau de
+  couleur ne disait ni à qui il était, ni ce qu'il annonçait.
+- **Le premier gagnant fixe le thème de la ville** (`cityThemes`), proposé par les joueurs : choisir sa
+  catégorie à chaque visite était trop facile. Une ville libre laisse choisir ; ensuite l'étoile prend
+  la couleur du thème, et la ville ne donne plus que cet emblème-là.
+- **Un thème déjà pris ne s'offre plus ailleurs.** Deux villes au même thème en laisseraient un sans
+  ville, et personne ne finirait. Un test joue trois cents parties au hasard pour le garantir.
+  Simulée, la règle ne change pas la durée : elle retire du choix, pas des villes.
+- **Les parties en cours suivent** : `roomStore` ramène une case disparue au départ et garde les
+  villes déjà gagnées.
+
 ## Conséquences
 
-- 47 cartes (médiane) avant la finale en quatre emblèmes, 87 en six ; la roue en demandait 77 et 131.
+- 42 cartes (médiane) avant la finale en quatre emblèmes, 90 en six ; la roue en demandait 77 et 131.
 - La finale est un état à part (`src/server/finale.ts`) : elle ne passe ni par `resolveAnswer` ni
   par le lecteur de carte, et ses verdicts ne se corrigent pas.
 - Une retouche du décor se ré-exporte ; déplacer une case à la main dans `citiesLayout.ts` la

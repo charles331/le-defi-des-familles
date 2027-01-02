@@ -2,7 +2,15 @@
 import bpy, bmesh, math, random, numpy as np
 from mathutils import Matrix, Vector
 from matieres import *
-PILE = [Matrix()]; VISIBLES = []
+PILE = [Matrix()]; VISIBLES = []; POSES = []; MOBILES = []; GROUPE = ['']
+class Anime:
+    """with Anime(f): ce qui suit bouge selon f(t), t de 0 à 1, et f(1) doit valoir f(0) à l'œil : la boucle se referme."""
+    def __init__(s, f): s.f = f
+    def __enter__(s): s.p = PILE[-1].copy(); s.n = len(POSES)
+    def __exit__(s, *a): MOBILES.extend((o, GROUPE[0], s.p, s.f, o.matrix_world.copy()) for o in POSES[s.n:])
+def instant(t):
+    for o, g, p, f, m in MOBILES: o.matrix_world = p @ f(t) @ p.inverted() @ m
+def tourne(axe, a, phase=0.): return lambda t: Matrix.Rotation(a * math.sin(2 * math.pi * (t + phase)), 4, axe)
 class Dans:
     """with Dans(x, y, z, ech, rz): ce qui suit se pose dans ce repère."""
     def __init__(s, x=0, y=0, z=0, e=1., rz=0., rx=0., ry=0.): s.m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Scale(e, 4)
@@ -20,6 +28,7 @@ def pose(me, m, x=0, y=0, z=0, rx=0., ry=0., rz=0., e=(1, 1, 1), lisse=False, ca
     o.matrix_world = PILE[-1] @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(rz, 4, 'Z') @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Diagonal((*e, 1))
     if lisse: me.shade_smooth()
     if cadre: VISIBLES.append(o)
+    POSES.append(o)
     return o
 def boite(m, w, d, h, x=0, y=0, z=0, r=.012, **k):
     """z : le dessous. Arêtes cassées : une arête parfaite trahit l'ordinateur."""

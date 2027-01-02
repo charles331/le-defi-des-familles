@@ -1,4 +1,5 @@
-import { BoardConfig, BoardTile, CategoryId, GameSettings, GameState } from '../types';
+import { BoardConfig, BoardTile, CategoryId, GameSettings, GameState, Player } from '../types';
+import { resolveBoardCategories } from '../data/boards';
 import { settleFinaleAfterDeparture, shiftFinaleClock, startFinale } from './finale';
 import { tallyPredictions } from './predictions';
 import { cardReaderId } from './turnRoles';
@@ -28,9 +29,25 @@ export function calculateMoves(startTileId: number, steps: number, board: BoardC
   return destinations.length > 0 ? destinations : [startTileId];
 }
 
-/** Une ville où ce joueur n'a pas encore planté son fanion. */
-export function isOpenCity(tile: Pick<BoardTile, 'id' | 'type'> | undefined, wonCities: readonly number[] = []): boolean {
-  return tile?.type === 'city' && !wonCities.includes(tile.id);
+/**
+ * Les emblèmes que cette ville peut donner à ce joueur ; aucun, et elle n'est qu'une case ordinaire.
+ *
+ * Le premier qui gagne dans une ville en fixe le thème : elle ne donne plus que celui-là. Tant
+ * qu'elle est libre, on choisit — mais pas un thème déjà pris par une autre ville : deux villes au
+ * même thème en laisseraient un sans ville, et la partie ne pourrait plus se finir.
+ */
+export function cityChoices(
+  state: Pick<GameState, 'boardCategories' | 'cityThemes'>,
+  tile: Pick<BoardTile, 'id' | 'type'> | undefined,
+  player: Pick<Player, 'wedges'> | undefined,
+): CategoryId[] {
+  if (tile?.type !== 'city' || !player) return [];
+  const themes = state.cityThemes ?? {};
+  const taken = Object.values(themes);
+  const offered = themes[tile.id]
+    ? [themes[tile.id]]
+    : resolveBoardCategories(state.boardCategories).filter(category => !taken.includes(category));
+  return offered.filter(category => !player.wedges.includes(category));
 }
 
 export function resolveAnswer(
@@ -61,6 +78,7 @@ export function resolveAnswer(
       correctAnswersCount: activePlayer.correctAnswersCount,
     },
     cityCategory: state.cityCategory ?? null,
+    cityThemes: state.cityThemes ?? {},
     closesAt: null,
   };
   tallyPredictions(state, question.id, isCorrect);
@@ -78,8 +96,11 @@ export function resolveAnswer(
     && state.activeQuestionBonus.playerId === activePlayer.id;
   const isCamembertTile = tile?.type === 'camembert' || tile?.isCamembert;
   let earnedWedge: CategoryId | null = null;
-  const isCityPrize = isOpenCity(tile, activePlayer.wonCities);
-  if (isCorrect && isCityPrize) activePlayer.wonCities = [...(activePlayer.wonCities ?? []), tile!.id];
+  const isCityPrize = cityChoices(state, tile, activePlayer).length > 0;
+  if (isCorrect && isCityPrize) {
+    activePlayer.wonCities = [...new Set([...(activePlayer.wonCities ?? []), tile!.id])];
+    state.cityThemes = { [tile!.id]: state.cityCategory || question.categoryId, ...state.cityThemes };
+  }
   if (isCorrect && (isCamembertTile || isCityPrize || jokerActive)) {
     const category = tile?.categoryId || state.cityCategory || question.categoryId;
     if (!activePlayer.wedges.includes(category)) {
@@ -192,6 +213,7 @@ export function resetGameForNewRound(state: GameState): void {
   state.firstPlayerDraw = null;
   state.answerUndo = null;
   state.cityCategory = null;
+  state.cityThemes = {};
   state.finale = null;
   state.predictions = null;
   state.lastQuestionRecap = null;

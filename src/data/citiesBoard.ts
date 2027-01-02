@@ -12,50 +12,62 @@ import { CITIES_ART } from './citiesLayout';
 export type CitiesView = keyof typeof CITIES_ART.views;
 type Spot = keyof (typeof CITIES_ART.views)['portrait']['spots'];
 
+/** Sept routes, quatre cases chacune : d'une ville à sa voisine, le trajet est toujours le même. */
 const PATHS: Spot[][] = [
-  ['A', 'h0', 'h1', 'h2', 'M', 'h3', 'h4', 'h5', 'B'],
-  ['C', 'b0', 'b1', 'b2', 'N', 'b3', 'b4', 'b5', 'D'],
-  ['A', 'g0', 'g1', 'g2', 'C'],
-  ['B', 'd0', 'd1', 'd2', 'D'],
-  ['g1', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'd1'],
-  ['h1', 'x1', 'm1', 'y1', 'b1'],
-  ['h4', 'x2', 'm7', 'y2', 'b4'],
+  ['A', 'h0', 'h1', 'h2', 'h3', 'M'],
+  ['M', 'h4', 'h5', 'h6', 'h7', 'B'],
+  ['C', 'b0', 'b1', 'b2', 'b3', 'N'],
+  ['N', 'b4', 'b5', 'b6', 'b7', 'D'],
+  ['A', 'g0', 'g1', 'g2', 'g3', 'C'],
+  ['B', 'd0', 'd1', 'd2', 'd3', 'D'],
+  ['M', 'm0', 'm1', 'm2', 'm3', 'N'],
 ];
 
 /**
- * La case du milieu porte le numéro 0 : c'est de là que tout pion démarre. Aucune rue n'y monte
- * vers les villes voisines : un seul dé suffisait à y entrer.
+ * Les numéros des cases. Le port porte le 0, d'où tout pion démarre : plus aucune case n'est au
+ * milieu. Les autres villes gardent celui qu'elles avaient sur le premier tracé, où des parties
+ * sont en cours : d'où les numéros sautés.
  */
-const ORDER: Spot[] = [
-  'm4', 'm0', 'm1', 'm2', 'm3', 'm5', 'm6', 'm7', 'm8',
-  'h0', 'h1', 'h2', 'h3', 'h4', 'h5', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5',
-  'g0', 'g1', 'g2', 'd0', 'd1', 'd2', 'x1', 'y1', 'x2', 'y2',
-  'A', 'M', 'B', 'C', 'N', 'D',
+const TILE_IDS: [number, Spot][] = [
+  [0, 'N'],
+  ...PATHS.flatMap(path => path.slice(1, -1)).map((spot, index): [number, Spot] => [index + 1, spot]),
+  [31, 'A'], [32, 'M'], [33, 'B'], [34, 'C'], [36, 'D'],
 ];
+const FORMER_PORT_ID = 35;
+const SPOT_OF = new Map(TILE_IDS);
+const ID_OF = new Map(TILE_IDS.map(([id, spot]) => [spot, id]));
 
-const REROLLS: Spot[] = ['m4', 'h5', 'b0'];
-const SURPRISES: Spot[] = ['g1', 'd1', 'h1', 'b4'];
+const REROLLS: Spot[] = ['b5'];
+const SURPRISES: Spot[] = ['g1', 'd2', 'm1'];
 const CITIES: Spot[] = ['A', 'M', 'B', 'C', 'N', 'D'];
 
-/** Le rang de la catégorie de chaque case : quatre cases chacune, jamais deux pareilles côte à côte. */
+/** Le rang de la catégorie de chaque case : quatre cases chacune, toutes différentes sur une route et autour d'une ville. */
 const CATEGORY_RANK: Partial<Record<Spot, number>> = {
-  g0: 0, h0: 1, h2: 2, g2: 3, b1: 4, b2: 5,
-  m0: 1, x1: 5, m1: 0, y1: 2, m2: 3, m3: 4,
-  m5: 1, m6: 5, m7: 2, x2: 4, y2: 0, m8: 3,
-  h3: 0, h4: 3, d0: 5, b3: 1, b5: 2, d2: 4,
+  h0: 0, h1: 1, h2: 4, h3: 2, h4: 4, h5: 3, h6: 1, h7: 0,
+  b0: 5, b1: 0, b2: 1, b3: 3, b4: 1, b6: 3, b7: 0,
+  g0: 2, g2: 5, g3: 3, d0: 5, d1: 2, d3: 4,
+  m0: 5, m2: 4, m3: 2,
 };
 
+/** Un numéro de case relu d'une sauvegarde du premier tracé, ramené sur celui-ci. */
+export function currentCitiesTileId(id: number): number {
+  return id === FORMER_PORT_ID || !SPOT_OF.has(id) ? 0 : id;
+}
+
+export function isCitiesCity(id: number): boolean {
+  return CITIES.includes(SPOT_OF.get(id) as Spot);
+}
+
 export function generateCitiesBoard(categories: CategoryId[]): BoardTile[] {
-  const idOf = (spot: Spot) => ORDER.indexOf(spot);
-  const neighbours = new Map<Spot, Set<number>>(ORDER.map(spot => [spot, new Set<number>()]));
+  const neighbours = new Map<Spot, Set<number>>(TILE_IDS.map(([, spot]) => [spot, new Set<number>()]));
   for (const path of PATHS) {
     path.slice(1).forEach((spot, index) => {
-      neighbours.get(path[index])!.add(idOf(spot));
-      neighbours.get(spot)!.add(idOf(path[index]));
+      neighbours.get(path[index])!.add(ID_OF.get(spot)!);
+      neighbours.get(spot)!.add(ID_OF.get(path[index])!);
     });
   }
 
-  const tiles = ORDER.map((spot, id): BoardTile => {
+  const tiles = TILE_IDS.map(([id, spot]): BoardTile => {
     const base = { id, x: 0, y: 0, nextTileIds: [...neighbours.get(spot)!] };
     if (CITIES.includes(spot)) return { ...base, type: 'city', label: 'Ville' };
     if (REROLLS.includes(spot)) return { ...base, type: 'reroll', label: 'RELANCER' };
@@ -73,7 +85,7 @@ export function generateCitiesBoard(categories: CategoryId[]): BoardTile[] {
 export function placeCitiesTiles(tiles: BoardTile[], view: CitiesView): BoardTile[] {
   const { ratio, spots } = CITIES_ART.views[view];
   return tiles.map(tile => {
-    const [x, y] = spots[ORDER[tile.id]];
+    const [x, y] = spots[SPOT_OF.get(tile.id)!];
     return { ...tile, x: Math.round(x * 1000), y: Math.round((y * 1000) / ratio) };
   });
 }

@@ -1,13 +1,14 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BONUS_LOOK, BONUS_ROSTER } from '../server/bonuses';
-import { isOpenCity } from '../server/gameEngine';
+import { cityChoices } from '../server/gameEngine';
 import { PREDICTION_STREAK_GOAL } from '../server/predictions';
 import { GameState, BoardTile, BonusType } from '../types';
 import { buildBoard, resolveBoardCategories, resolveTilePath } from '../data/boards';
 import { CitiesView, placeCitiesTiles } from '../data/citiesBoard';
 import { CITIES_ART } from '../data/citiesLayout';
 import { CitiesTiles } from './CitiesTiles';
+import { LivingCities } from './LivingCities';
 import { BoardBackdrop, BoardGradients, PrizeBadge, WheelTile, smoothPath, tileColor, tileIconOf } from './boardDrawing';
 import { CATEGORIES } from '../data/categories';
 import { AVATARS } from '../data/avatars';
@@ -76,12 +77,6 @@ const BOARD_LAYER = {
   /** Les écrans qui prennent la main sur le tour. */
   gate: 400,
 } as const;
-
-/** Le dé des six villes attend dans le pré du bas, entre deux villes : ni case ni étoile dessous. */
-const CITIES_DICE_REST: Record<CitiesView, { x: number; y: number }> = {
-  portrait: { x: 500, y: 926 },
-  paysage: { x: 325, y: 906 },
-};
 
 function tileShortLabel(tile: BoardTile): string {
   if (tile.type === 'hub') return 'Centre · Victoire';
@@ -196,7 +191,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
     [boardConfig, isCities, view],
   );
   const diceTable = useMemo<DiceTable>(
-    () => ({ rest: isCities ? CITIES_DICE_REST[view] : DICE_REST, ratio }),
+    () => ({ rest: isCities ? { x: CITIES_ART.views[view].dice[0] * 1000, y: CITIES_ART.views[view].dice[1] * 1000 } : DICE_REST, ratio }),
     [isCities, view, ratio],
   );
 
@@ -438,7 +433,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
   // La taille des choses suit le petit côté du plateau : sur la roue, les deux se valent.
   const scalePx = ratio > 1 ? boardPx / ratio : boardPx;
   const unit = ratio > 1 ? 1 / ratio : 1;
-  const isOpen = (tile: BoardTile) => isOpenCity(tile, activePlayer?.wonCities);
+  const cityPrize = (tile: BoardTile) => {
+    const theme = gameState.cityThemes?.[tile.id];
+    const isPrize = cityChoices(gameState, tile, activePlayer).length > 0;
+    if (!theme) return isPrize ? '⭐ Ville libre : choisissez le thème' : 'Question normale';
+    return isPrize ? `⭐ Emblème ${CATEGORIES[theme].name}` : `Déjà gagné : ${CATEGORIES[theme].name}`;
+  };
   const markerRadius = (tile: BoardTile) => unit * (tile.type === 'city' ? 78 : 50);
   const tileRadius = (isQg: boolean) => (hasWideTiles ? (isQg ? 50 : 38) : isQg ? (boardConfig.layout === 'grid' ? 44 : 48) : 33);
 
@@ -727,7 +727,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                         )}
                         {tile.type === 'city' && (
                           <span className="block text-[10px] font-bold text-amber-300">
-                            {isOpen(tile) ? '⭐ Gagnez un emblème au choix' : 'Votre fanion y flotte déjà'}
+                            {cityPrize(tile)}
                           </span>
                         )}
                         {tile.type === 'hub' && (
@@ -825,6 +825,7 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
                 tiles={tiles}
                 side={CITIES_ART.views[view].tile * 1000 * unit}
                 players={gameState.players}
+                themes={gameState.cityThemes ?? {}}
                 lit={isChoosing ? gameState.possibleMoves : null}
               />
             )}
@@ -938,6 +939,15 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
               })}
           </svg>
 
+          {isCities && (
+            <LivingCities
+              view={view}
+              isContinuous={isTableScreen}
+              isStill={reducedMotion || gameState.isPaused === true || gameState.phase === 'question'}
+              wakeKey={`${gameState.activePlayerIndex}_${gameState.phase}`}
+            />
+          )}
+
           {/* -------------------------------------------------------- 3D pawns */}
           <div className="pointer-events-none absolute inset-0">
             {boardPx > 0 &&
@@ -1036,11 +1046,11 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
             animate={{ opacity: 1 }}
             transition={{ delay: 1, duration: 0.3 }}
             className={`pointer-events-none absolute max-w-[55%] ${
-              !isCities ? 'bottom-[3%] right-[30%]' : isWide ? 'bottom-[4%] left-[39%]' : 'inset-x-0 bottom-[13%] mx-auto w-fit text-center'
+              !isCities ? 'bottom-[3%] right-[30%]' : isWide ? 'right-[13%] top-[48%]' : 'inset-x-0 bottom-[13%] mx-auto w-fit text-center'
             } rounded-2xl border border-amber-400 bg-slate-950/95 px-3 py-2 text-sm font-bold leading-tight text-amber-300`}
             style={{ zIndex: BOARD_LAYER.overlay }}
           >
-            Posez le doigt sur le dé, glissez vers le centre et lâchez{'\u00a0'}{!isCities ? '👉' : isWide ? '👈' : '👇'}
+            Posez le doigt sur le dé, glissez vers le centre et lâchez{'\u00a0'}{!isCities ? '👉' : isWide ? '👉' : '👇'}
           </motion.p>
         )}
 
@@ -1211,6 +1221,12 @@ const GameCanvasBoardComponent: React.FC<GameCanvasBoardProps> = ({
           </svg>
           <span className="whitespace-nowrap text-yellow-300">{isCities ? 'Ville' : 'Bord doré'} : emblème à gagner</span>
         </div>
+        {isCities && gameState.players.some(player => player.wonCities?.length) && (
+          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200">
+            <span aria-hidden="true">{AVATARS.find(avatar => avatar.id === activePlayer?.avatarId)?.emoji || '🦁'}</span>
+            Tête sur une ville : ce joueur y a déjà gagné
+          </div>
+        )}
         {boardCategories.map(categoryId => {
           const category = CATEGORIES[categoryId];
           const Icon = CATEGORY_ICONS[categoryId];

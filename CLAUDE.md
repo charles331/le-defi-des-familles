@@ -248,11 +248,17 @@ Points de vigilance connus :
   `boardPx` ; le dé lit son point de repos dans `diceTable`. Le décor et `citiesLayout.ts` sortent
   ensemble de `assets-source/plateau/exporter.py` (Blender) : ne pas éditer l'un sans l'autre. La couleur d'une case
   se **multiplie** à la pierre du décor : image et cases doivent rester dans le même SVG, et un
-  groupe opaque à moins de 1 isole le mélange.
+  groupe opaque à moins de 1 isole le mélange. Les numéros de case y sautent : chercher par
+  `id`, jamais par rang dans `board.tiles`. Le port porte le 0, d'où l'on part.
+- Les villes bougent (`LivingCities`) : c'est la seule animation continue admise, sur la tablette
+  seulement, à huit images par seconde. Un téléphone la joue six secondes à chaque changement de
+  phase, puis s'arrête.
 - Les images des plateaux dans le menu (`BoardPreview`) sont le vrai dessin, partagé avec la partie par
   `boardDrawing.tsx` : ne pas les remplacer par des captures, qui vieilliraient.
-- En ville, la phase `city` attend le choix d'une catégorie ; `cityCategory` décrit *cette* carte
-  et `wonCities` les villes déjà gagnées. Un effet de plus y entre dans `answerUndo.before`.
+- En ville, la phase `city` attend le choix d'une catégorie ; `cityCategory` décrit *cette* carte,
+  `cityThemes` le thème fixé par le premier gagnant et `wonCities` les têtes posées sur les villes.
+  Seul `cityChoices` dit ce qu'une ville peut donner : jamais deux villes au même thème, sinon un
+  emblème devient introuvable. Un effet de plus y entre dans `answerUndo.before`.
 - La Dernière Manche (`src/server/finale.ts`) se joue **à tous en même temps** : il n'y a ni
   joueur actif ni lecteur. Chaque écran ne reçoit que sa propre question, sans solution, jusqu'aux
   verdicts (`finaleView`) ; `finale-continue` porte le numéro de la question, pour que deux pouces

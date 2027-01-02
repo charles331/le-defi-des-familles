@@ -2,7 +2,7 @@ import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rm
 import { mkdir, open, rename, rm } from 'fs/promises';
 import { randomBytes } from 'crypto';
 import path from 'path';
-import { GameSettings, GameState, Player, Question } from './src/types.js';
+import { CategoryId, GameSettings, GameState, Player, Question } from './src/types.js';
 import {
   isKnownCategory,
   isPlainObject,
@@ -10,6 +10,7 @@ import {
   reviveStoredPlayer,
   reviveStoredSettings,
 } from './src/server/inputValidation.js';
+import { currentCitiesTileId, isCitiesCity } from './src/data/citiesBoard.js';
 import { isUsableFinale } from './src/server/finale.js';
 import { normalizeRoomCode } from './src/server/roomCodes.js';
 
@@ -305,6 +306,24 @@ export function reviveStoredRoom(
   const customQuestions = customPacks.flatMap((pack) => pack.questions);
   const settings = reviveStoredSettings(stored.settings, code);
 
+  // Le plateau des villes a changé de tracé : une case disparue renvoie au départ.
+  if (settings.boardType === 'cities') {
+    for (const player of players) {
+      player.currentTileId = currentCitiesTileId(player.currentTileId);
+      player.wonCities = [...new Set(player.wonCities?.map(currentCitiesTileId))];
+    }
+  }
+
+  // Un thème par ville, et une ville par thème : un doublon rendrait un emblème introuvable.
+  const cityThemes: Record<number, CategoryId> = {};
+  if (settings.boardType === 'cities' && isPlainObject(storedState.cityThemes)) {
+    for (const [id, category] of Object.entries(storedState.cityThemes)) {
+      if (isCitiesCity(Number(id)) && isKnownCategory(category) && !Object.values(cityThemes).includes(category)) {
+        cityThemes[Number(id)] = category;
+      }
+    }
+  }
+
   const reconnectTokens = new Map<string, string>();
   if (isPlainObject(stored.reconnectTokens)) {
     for (const [playerId, token] of Object.entries(stored.reconnectTokens)) {
@@ -365,6 +384,7 @@ export function reviveStoredRoom(
       // Quelques secondes de recours ne survivent pas à un redémarrage.
       answerUndo: null,
       finale,
+      cityThemes,
       cityCategory: isKnownCategory(storedState.cityCategory) ? storedState.cityCategory : null,
       pendingAnswer: null,
       predictions: null,

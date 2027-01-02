@@ -25,8 +25,8 @@ export const BoardPreview: React.FC<{ type: BoardType; categories: CategoryId[] 
       <defs><BoardGradients /></defs>
       {isCities ? (
         <>
-          <image href={`${CITIES_ART.folder}/fond-paysage.webp`} width={1000} height={height} preserveAspectRatio="none" />
-          <CitiesTiles tiles={placeCitiesTiles(board.tiles, 'paysage')} side={side * height} players={[]} lit={null} />
+          <image href={`${CITIES_ART.folder}/apercu.webp`} width={1000} height={height} preserveAspectRatio="none" />
+          <CitiesTiles tiles={placeCitiesTiles(board.tiles, 'paysage')} side={side * height} players={[]} themes={{}} lit={null} />
         </>
       ) : (
         <>
